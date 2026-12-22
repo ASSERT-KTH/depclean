@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
@@ -18,11 +19,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.io.input.BoundedInputStream;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.ModuleVisitor;
+import org.objectweb.asm.Opcodes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import se.kth.depclean.core.analysis.asm.ClassReferenceExtractor;
@@ -74,7 +80,8 @@ public final class ClassUsageAnalyzer {
    *
    * <p>Besides the references of the bytecode, the analysis follows the {@link
    * java.util.ServiceLoader} mechanism: when a service type is reachable, the implementations that
-   * the jars of the classpath register for it in {@code META-INF/services} are reachable too.
+   * the jars of the classpath register for it in {@code META-INF/services}, or declare in their
+   * {@code module-info}, are reachable too.
    *
    * @param mainClassDirectories the directories with the compiled main classes of the project;
    *     directories that do not exist are skipped
@@ -185,8 +192,14 @@ public final class ClassUsageAnalyzer {
 
     private static final String SERVICES_DIRECTORY = "META-INF/services/";
 
+    private static final String MODULE_INFO = "module-info.class";
+
     private final Map<String, List<Location>> locations = new HashMap<>();
     private final Map<String, List<Location>> services = new HashMap<>();
+
+    /** The service types a {@code module-info} provides, mapped to its implementations. */
+    private final Map<String, Set<String>> moduleProvides = new HashMap<>();
+
     private final Map<File, ZipFile> openJars = new HashMap<>();
 
     Classpath(Collection<File> entries) {
@@ -202,42 +215,98 @@ public final class ClassUsageAnalyzer {
               .computeIfAbsent(path.substring(SERVICES_DIRECTORY.length()), k -> new ArrayList<>(1))
               .add(new Location(entry, path));
         }
+        // The files directly at the root of the entry: a module declares its providers there.
+        for (String path : ClassFiles.listResources(entry, "")) {
+          if (MODULE_INFO.equals(path)) {
+            moduleProvides.putAll(moduleProvidesOf(new Location(entry, path)));
+          }
+        }
       }
     }
 
     /**
      * The implementations that the classpath registers for a service type, in the provider
-     * configuration files of {@link java.util.ServiceLoader}.
+     * configuration files of {@link java.util.ServiceLoader} and in the {@code module-info} of the
+     * jars.
      *
      * @return the fully qualified names of the implementation classes, empty if there are none
      */
     Set<String> providersOf(String serviceType) {
-      final List<Location> configurations = services.get(serviceType);
-      if (configurations == null) {
-        return Collections.emptySet();
-      }
       final Set<String> providers = new LinkedHashSet<>();
-      for (Location configuration : configurations) {
-        try {
-          final byte[] content = read(configuration);
-          if (content != null) {
-            for (String line : new String(content, StandardCharsets.UTF_8).split("\\R")) {
-              final int comment = line.indexOf('#');
-              final String provider = (comment < 0 ? line : line.substring(0, comment)).trim();
-              if (!provider.isEmpty()) {
-                providers.add(provider);
+      final List<Location> configurations = services.get(serviceType);
+      if (configurations != null) {
+        for (Location configuration : configurations) {
+          try {
+            final byte[] content = read(configuration);
+            if (content != null) {
+              for (String line : new String(content, StandardCharsets.UTF_8).split("\\R")) {
+                final int comment = line.indexOf('#');
+                final String provider = (comment < 0 ? line : line.substring(0, comment)).trim();
+                if (!provider.isEmpty()) {
+                  providers.add(provider);
+                }
               }
             }
+          } catch (IOException e) {
+            log.warn(
+                "Unable to read {} in {}: {}",
+                configuration.path,
+                configuration.container,
+                e.getMessage());
           }
-        } catch (IOException e) {
-          log.warn(
-              "Unable to read {} in {}: {}",
-              configuration.path,
-              configuration.container,
-              e.getMessage());
         }
       }
+      providers.addAll(moduleProvides.getOrDefault(serviceType, Collections.emptySet()));
       return providers;
+    }
+
+    /**
+     * The service types that a {@code module-info.class} provides implementations of, mapped to the
+     * implementations it declares for them ({@code provides X with Y}).
+     *
+     * @return empty if the file cannot be read or declares no provider
+     */
+    private Map<String, Set<String>> moduleProvidesOf(Location location) {
+      final byte[] content;
+      try {
+        content = read(location);
+      } catch (IOException e) {
+        log.warn("Unable to read {} in {}: {}", location.path, location.container, e.getMessage());
+        return Collections.emptyMap();
+      }
+      if (content == null) {
+        return Collections.emptyMap();
+      }
+      final Map<String, Set<String>> provides = new HashMap<>();
+      try {
+        new ClassReader(content)
+            .accept(
+                new ClassVisitor(Opcodes.ASM9) {
+                  @Override
+                  public ModuleVisitor visitModule(String name, int flags, String version) {
+                    return new ModuleVisitor(Opcodes.ASM9) {
+                      @Override
+                      public void visitProvide(String service, String... implementations) {
+                        provides
+                            .computeIfAbsent(toDottedName(service), k -> new LinkedHashSet<>())
+                            .addAll(
+                                Arrays.stream(implementations)
+                                    .map(Classpath::toDottedName)
+                                    .collect(Collectors.toSet()));
+                      }
+                    };
+                  }
+                },
+                0);
+      } catch (IllegalArgumentException e) {
+        log.warn(
+            "Unable to analyze {} in {}: {}", location.path, location.container, e.getMessage());
+      }
+      return provides;
+    }
+
+    private static String toDottedName(String internalName) {
+      return internalName.replace('/', '.');
     }
 
     /**

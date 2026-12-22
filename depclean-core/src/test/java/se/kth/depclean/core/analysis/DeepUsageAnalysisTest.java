@@ -3,6 +3,7 @@ package se.kth.depclean.core.analysis;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.common.collect.ImmutableSet;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
@@ -11,6 +12,9 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.ModuleVisitor;
+import org.objectweb.asm.Opcodes;
 import se.kth.depclean.core.analysis.graph.ClassUsageGraph;
 import se.kth.depclean.core.analysis.graph.DependencyGraph;
 import se.kth.depclean.core.analysis.model.ProjectDependencyAnalysis;
@@ -25,6 +29,7 @@ class DeepUsageAnalysisTest {
 
   @TempDir Path temp;
 
+  private Path apiJar;
   private Dependency api;
   private Dependency provider;
   private Dependency providerInternals;
@@ -37,7 +42,7 @@ class DeepUsageAnalysisTest {
 
   @BeforeEach
   void compileFixture() {
-    Path apiJar =
+    apiJar =
         jar(
             "api",
             Collections.emptyList(),
@@ -210,6 +215,41 @@ class DeepUsageAnalysisTest {
     assertThat(withoutTests.getReachableClasses())
         .contains("app.Main")
         .doesNotContain("engine.Engine");
+  }
+
+  @Test
+  void aProviderThatOnlyAModuleInfoDeclaresIsFoundThroughTheService() throws Exception {
+    // a jar that registers api.Codec in its module-info only, not in META-INF/services
+    Path modularClasses =
+        Bytecode.compile(
+            temp.resolve("modular"),
+            Collections.singletonList(apiJar),
+            "package modular; public class SlowCodec implements api.Codec {"
+                + "  public String name() { return \"slow\"; } }");
+    writeModuleInfo(modularClasses, "fixture.modular", "api/Codec", "modular/SlowCodec");
+    Path modularJar = Bytecode.jar(temp.resolve("modular.jar"), modularClasses);
+
+    ClassUsageGraph graph =
+        new ClassUsageAnalyzer()
+            .analyze(
+                Collections.singletonList(mainClasses),
+                Arrays.asList(apiJar.toFile(), modularJar.toFile()));
+
+    assertThat(graph.getReachableClasses()).contains("modular.SlowCodec");
+    assertThat(graph.getServiceProviders())
+        .containsEntry("api.Codec", ImmutableSet.of("modular.SlowCodec"));
+  }
+
+  /** Writes a {@code module-info.class} that provides {@code service} with {@code provider}. */
+  private static void writeModuleInfo(
+      Path classesDirectory, String moduleName, String service, String provider) throws Exception {
+    final ClassWriter writer = new ClassWriter(0);
+    writer.visit(Opcodes.V17, Opcodes.ACC_MODULE, "module-info", null, null, null);
+    final ModuleVisitor module = writer.visitModule(moduleName, 0, null);
+    module.visitProvide(service, provider);
+    module.visitEnd();
+    writer.visitEnd();
+    Files.write(classesDirectory.resolve("module-info.class"), writer.toByteArray());
   }
 
   private ProjectDependencyAnalysis analyze(Set<ClassName> extra, Set<ClassName> extraTest) {
