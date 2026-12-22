@@ -45,7 +45,7 @@
         <!-- see https://github.com/ASSERT-KTH/depclean -->
         <groupId>se.kth.castor</groupId>
         <artifactId>depclean-maven-plugin</artifactId>
-        <version>2.3.1-SNAPSHOT</version>
+        <version>2.4.0</version>
         <executions>
           <execution>
             <goals>
