@@ -214,6 +214,8 @@ With this usage information, DepClean constructs a new `pom.xml` based on the fo
 2. remove all unused direct dependencies
 3. exclude all unused transitive dependencies
 
+A dependency whose version the project's dependency management — a parent POM or an imported BOM — already resolves at its resolved version is added without a `<version>`: the debloated pom keeps following the management when it is upgraded, instead of pinning the versions it resolved to when the file was generated.
+
 If all the tests pass, and the project builds correctly after these changes, then it means that the dependencies identified as bloated can be removed. DepClean produces a file named `pom-debloated.xml`, located in the root of the project, which is a clean version of the original `pom.xml` without bloated dependencies.
 
 ## Gradle Plugin

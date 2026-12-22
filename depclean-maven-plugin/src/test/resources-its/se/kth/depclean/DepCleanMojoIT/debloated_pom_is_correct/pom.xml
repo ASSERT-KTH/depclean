@@ -16,6 +16,24 @@
     <mapstruct.version>1.6.3</mapstruct.version>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <!-- The versions of the used transitive dependencies that the management resolves:
+           pom-debloated.xml declares them without a version, so that upgrading the management
+           upgrades them too (issue #599). -->
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-core</artifactId>
+        <version>2.22.4</version>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-annotations</artifactId>
+        <version>2.22</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <!-- jackson-annotations stays in pom-debloated.xml: the jackson-databind classes used here
          cannot be linked without it. debloated_pom_excludes_unused_transitive covers exclusions. -->

@@ -407,10 +407,12 @@ public class DepCleanMojoIT {
             // references cannot be linked without it
             "[INFO] Adding 2 used transitive dependencies as direct dependencies.",
             "[INFO] Removing 1 unused direct dependency.",
-            "[INFO] Adding com.fasterxml.jackson.core:jackson-core:2.22.4:compile",
+            // jackson-core and jackson-annotations are managed at their resolved version:
+            // the debloated pom leaves their version to the management (issue #599)
+            "[INFO] Adding com.fasterxml.jackson.core:jackson-core:managed:compile",
             "[INFO] Adding org.mapstruct:mapstruct-processor:1.6.3:provided",
             "[INFO] Adding com.fasterxml.jackson.core:jackson-databind:2.22.4:compile",
-            "[INFO] Adding com.fasterxml.jackson.core:jackson-annotations:2.22:compile",
+            "[INFO] Adding com.fasterxml.jackson.core:jackson-annotations:managed:compile",
             "[INFO] POM debloated successfully",
             "[INFO] pom-debloated.xml file created in: " + generatedPomDebloated.getAbsolutePath());
     Assertions.assertTrue(generatedPomDebloated.exists());
