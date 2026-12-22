@@ -35,14 +35,37 @@ public class DefaultProjectDependencyAnalyzer {
 
   private final ClassUsageAnalyzer classUsageAnalyzer = new ClassUsageAnalyzer();
 
+  /** Whether the analysis runs in a separate, short-lived JVM (see {@link ForkedAnalysis}). */
+  private final boolean forkJvm;
+
+  /**
+   * Creates the analyzer, which analyzes in the JVM of the build.
+   *
+   * @return the analyzer
+   */
+  public DefaultProjectDependencyAnalyzer() {
+    this(false);
+  }
+
+  /**
+   * Creates the analyzer.
+   *
+   * @param forkJvm whether the analysis runs in a separate, short-lived JVM
+   */
+  public DefaultProjectDependencyAnalyzer(boolean forkJvm) {
+    this.forkJvm = forkJvm;
+  }
+
   /**
    * Analyze the dependencies in a project.
    *
    * @param projectContext The project's context
    * @return An object with the usedDeclaredArtifacts, usedUndeclaredArtifacts, and
    *     unusedDeclaredArtifacts.
+   * @throws AnalysisFailureException if the analysis runs in a forked JVM and it fails
    */
-  public ProjectDependencyAnalysis analyze(final ProjectContext projectContext) {
+  public ProjectDependencyAnalysis analyze(final ProjectContext projectContext)
+      throws AnalysisFailureException {
     // the compiled classes of the project; the tests are left out when they are ignored
     final boolean analyzeTests = !projectContext.ignoreTests();
     final Set<Path> testClassDirectories =
@@ -57,13 +80,22 @@ public class DefaultProjectDependencyAnalyzer {
       }
     }
 
+    final Set<String> mainRoots = names(projectContext.getExtraClasses());
+    final Set<String> testRoots = names(projectContext.getExtraTestClasses());
     final ClassUsageGraph classUsageGraph =
-        classUsageAnalyzer.analyze(
-            projectContext.getOutputFolders(),
-            testClassDirectories,
-            classpath,
-            names(projectContext.getExtraClasses()),
-            names(projectContext.getExtraTestClasses()));
+        forkJvm
+            ? ForkedAnalysis.analyzeForked(
+                projectContext.getOutputFolders(),
+                testClassDirectories,
+                classpath,
+                mainRoots,
+                testRoots)
+            : classUsageAnalyzer.analyze(
+                projectContext.getOutputFolders(),
+                testClassDirectories,
+                classpath,
+                mainRoots,
+                testRoots);
 
     final ActualUsedClasses actualUsedClasses = new ActualUsedClasses(projectContext);
     actualUsedClasses.registerClasses(classNames(classUsageGraph.getReachableClasses()));

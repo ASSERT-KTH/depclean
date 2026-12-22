@@ -87,6 +87,13 @@ public class DepCleanReportMojo extends AbstractMavenReport {
   @Parameter(property = "skipDepClean", defaultValue = "false")
   private boolean skipDepClean;
 
+  /**
+   * If this is true, DepClean runs the analysis in a separate, short-lived JVM instead of the JVM
+   * of the build, as the {@code depclean} goal does.
+   */
+  @Parameter(property = "forkJvm", defaultValue = "false")
+  private boolean forkJvm;
+
   /** To build the dependency graph. */
   @Inject
   @SuppressWarnings({"NullAway", "java:S6813"}) // Injected by Maven into a field, not a constructor
@@ -163,7 +170,9 @@ public class DepCleanReportMojo extends AbstractMavenReport {
                 false,
                 false,
                 false,
-                false)
+                false,
+                false,
+                forkJvm)
             .execute();
     if (analysis == null) {
       throw new MavenReportException("DepClean did not analyse the project");

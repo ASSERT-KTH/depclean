@@ -19,6 +19,7 @@ public final class ClassUsageGraph {
 
   private final Set<String> projectClasses;
   private final Set<String> mainEntryPoints;
+  private final Set<String> entryPoints;
   private final Map<String, Set<String>> usagesPerClass;
   private final Map<String, Set<String>> serviceProviders;
   private final Set<String> reachableClasses;
@@ -53,6 +54,7 @@ public final class ClassUsageGraph {
       Map<String, Set<String>> serviceProviders) {
     this.projectClasses = Collections.unmodifiableSet(projectClasses);
     this.mainEntryPoints = Collections.unmodifiableSet(mainEntryPoints);
+    this.entryPoints = Collections.unmodifiableSet(entryPoints);
     this.usagesPerClass = Collections.unmodifiableMap(usagesPerClass);
     this.serviceProviders = Collections.unmodifiableMap(serviceProviders);
     this.reachableClasses = Collections.unmodifiableSet(reachableFrom(entryPoints));
@@ -85,6 +87,16 @@ public final class ClassUsageGraph {
    */
   public Set<String> getMainEntryPoints() {
     return mainEntryPoints;
+  }
+
+  /**
+   * The classes the whole project starts from, a superset of {@link #getMainEntryPoints()}: the
+   * main entry points, the test classes and the classes the tests are configured with.
+   *
+   * @return the fully qualified names of the entry points of the project
+   */
+  public Set<String> getEntryPoints() {
+    return entryPoints;
   }
 
   /**
