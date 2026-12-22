@@ -162,7 +162,7 @@ class DeepUsageAnalysisTest {
   }
 
   @Test
-  void nothingIsTestOnlyWhenTheTestsAreIgnored() {
+  void nothingIsTestOnlyWhenTheTestsAreIgnored() throws AnalysisFailureException {
     ProjectContext context =
         new ProjectContext(
             new Graph(),
@@ -307,16 +307,20 @@ class DeepUsageAnalysisTest {
   }
 
   private ProjectDependencyAnalysis analyze(Set<ClassName> extra, Set<ClassName> extraTest) {
-    return new DefaultProjectDependencyAnalyzer()
-        .analyze(
-            new ProjectContext(
-                new Graph(),
-                ImmutableSet.of(mainClasses),
-                ImmutableSet.of(testClasses),
-                Collections.emptySet(),
-                Collections.emptySet(),
-                extra,
-                extraTest));
+    try {
+      return new DefaultProjectDependencyAnalyzer()
+          .analyze(
+              new ProjectContext(
+                  new Graph(),
+                  ImmutableSet.of(mainClasses),
+                  ImmutableSet.of(testClasses),
+                  Collections.emptySet(),
+                  Collections.emptySet(),
+                  extra,
+                  extraTest));
+    } catch (AnalysisFailureException e) {
+      throw new AssertionError("The analysis of the test fixture failed", e);
+    }
   }
 
   private Path jar(String name, List<Path> classpath, String... sources) {

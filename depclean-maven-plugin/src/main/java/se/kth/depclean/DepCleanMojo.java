@@ -101,6 +101,14 @@ public class DepCleanMojo extends AbstractMojo {
   private boolean includeTypeLists;
 
   /**
+   * If this is true, DepClean runs the analysis in a separate, short-lived JVM instead of the JVM
+   * of the build. Useful for large multi-module builds with tight memory limits: the analysis of
+   * every module is reclaimed by the operating system when the module is done.
+   */
+  @Parameter(property = "forkJvm", defaultValue = "false")
+  private boolean forkJvm;
+
+  /**
    * Add a list of regular expressions matching dependencies to be ignored by DepClean during the
    * analysis and considered as used dependencies. Useful to override incomplete result caused by
    * bytecode-level analysis. Each pattern is matched (case-insensitively) against the whole <code>
@@ -183,7 +191,8 @@ public class DepCleanMojo extends AbstractMojo {
                   createPomDebloated,
                   createResultJson,
                   createCallGraphCsv,
-                  includeTypeLists)
+                  includeTypeLists,
+                  forkJvm)
               .execute();
       if (analysis != null) {
         writeSnapshot(analysis);

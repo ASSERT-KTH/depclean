@@ -47,6 +47,7 @@ public class DepCleanManager {
   private final boolean createResultJson;
   private final boolean createCallGraphCsv;
   private final boolean includeTypeLists;
+  private final boolean forkJvm;
 
   /** Creates the DepClean manager, whose JSON result counts the classes of each dependency. */
   @SuppressWarnings(
@@ -77,6 +78,7 @@ public class DepCleanManager {
         createPomDebloated,
         createResultJson,
         createCallGraphCsv,
+        false,
         false);
   }
 
@@ -102,6 +104,48 @@ public class DepCleanManager {
       boolean createResultJson,
       boolean createCallGraphCsv,
       boolean includeTypeLists) {
+    this(
+        dependencyManager,
+        skipDepClean,
+        ignoreTests,
+        ignoreScopes,
+        ignoreDependencies,
+        failIfUnusedDirect,
+        failIfUnusedTransitive,
+        failIfUnusedInheritedDirect,
+        failIfUnusedInheritedTransitive,
+        createPomDebloated,
+        createResultJson,
+        createCallGraphCsv,
+        includeTypeLists,
+        false);
+  }
+
+  /**
+   * Creates the DepClean manager.
+   *
+   * @param includeTypeLists whether the JSON result lists the classes, and the used classes, of
+   *     every dependency instead of only counting them
+   * @param forkJvm whether the analysis runs in a separate, short-lived JVM, so that a large
+   *     multi-module build has the memory of every module's analysis released when it is done
+   */
+  @SuppressWarnings(
+      "java:S107") // the parameters mirror the reported analysis dimensions one-to-one
+  public DepCleanManager(
+      DependencyManagerWrapper dependencyManager,
+      boolean skipDepClean,
+      boolean ignoreTests,
+      Set<String> ignoreScopes,
+      Set<String> ignoreDependencies,
+      boolean failIfUnusedDirect,
+      boolean failIfUnusedTransitive,
+      boolean failIfUnusedInheritedDirect,
+      boolean failIfUnusedInheritedTransitive,
+      boolean createPomDebloated,
+      boolean createResultJson,
+      boolean createCallGraphCsv,
+      boolean includeTypeLists,
+      boolean forkJvm) {
     this.dependencyManager = dependencyManager;
     this.skipDepClean = skipDepClean;
     this.ignoreTests = ignoreTests;
@@ -116,6 +160,7 @@ public class DepCleanManager {
     this.createResultJson = createResultJson;
     this.createCallGraphCsv = createCallGraphCsv;
     this.includeTypeLists = includeTypeLists;
+    this.forkJvm = forkJvm;
   }
 
   /** Execute the depClean manager. */
@@ -140,7 +185,7 @@ public class DepCleanManager {
     phaseStart = logPhase("Building project context", phaseStart);
 
     final DefaultProjectDependencyAnalyzer projectDependencyAnalyzer =
-        new DefaultProjectDependencyAnalyzer();
+        new DefaultProjectDependencyAnalyzer(forkJvm);
     final ProjectDependencyAnalysis analysis = projectDependencyAnalyzer.analyze(projectContext);
     phaseStart = logPhase("Analyzing bytecode", phaseStart);
     analysis.print();
