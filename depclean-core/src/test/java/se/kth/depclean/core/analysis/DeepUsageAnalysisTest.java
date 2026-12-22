@@ -252,6 +252,60 @@ class DeepUsageAnalysisTest {
     Files.write(classesDirectory.resolve("module-info.class"), writer.toByteArray());
   }
 
+  @Test
+  void aSpringBootAutoConfigurationIsUsedWhenTheMachineryIsReachable() {
+    // the machinery that a Spring Boot app reaches through @SpringBootApplication
+    Path mechanismJar =
+        jar(
+            "mechanism",
+            Collections.emptyList(),
+            "package org.springframework.boot.autoconfigure; public @interface AutoConfiguration { }");
+    // an auto-configuration that a jar lists in its imports file
+    Path actuatorClasses =
+        Bytecode.compile(
+            temp.resolve("actuator"),
+            Collections.emptyList(),
+            "package actuate; public class HealthAutoConfiguration { }");
+    Bytecode.resource(
+        actuatorClasses,
+        "META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports",
+        "actuate.HealthAutoConfiguration\n");
+    Path actuatorJar = Bytecode.jar(temp.resolve("actuator.jar"), actuatorClasses);
+
+    Path appClasses =
+        Bytecode.compile(
+            temp.resolve("app"),
+            Collections.singletonList(mechanismJar),
+            "package app; @org.springframework.boot.autoconfigure.AutoConfiguration"
+                + " public class AppConfig { }");
+
+    ClassUsageGraph graph =
+        new ClassUsageAnalyzer()
+            .analyze(
+                Collections.singletonList(appClasses),
+                Arrays.asList(mechanismJar.toFile(), actuatorJar.toFile()));
+    // a project that does not reach the machinery: the imports file is not followed
+    Path otherAppClasses =
+        Bytecode.compile(
+            temp.resolve("other-app"),
+            Collections.singletonList(mechanismJar),
+            "package other; public class Plain { }");
+    ClassUsageGraph withoutTheMachinery =
+        new ClassUsageAnalyzer()
+            .analyze(
+                Collections.singletonList(otherAppClasses),
+                Arrays.asList(mechanismJar.toFile(), actuatorJar.toFile()));
+
+    assertThat(graph.getReachableClasses()).contains("actuate.HealthAutoConfiguration");
+    assertThat(graph.getServiceProviders())
+        .containsEntry(
+            "org.springframework.boot.autoconfigure.AutoConfiguration",
+            ImmutableSet.of("actuate.HealthAutoConfiguration"));
+    assertThat(withoutTheMachinery.getReachableClasses())
+        .contains("other.Plain")
+        .doesNotContain("actuate.HealthAutoConfiguration");
+  }
+
   private ProjectDependencyAnalysis analyze(Set<ClassName> extra, Set<ClassName> extraTest) {
     return new DefaultProjectDependencyAnalyzer()
         .analyze(

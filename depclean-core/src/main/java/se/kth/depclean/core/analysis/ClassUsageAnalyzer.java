@@ -81,7 +81,9 @@ public final class ClassUsageAnalyzer {
    * <p>Besides the references of the bytecode, the analysis follows the {@link
    * java.util.ServiceLoader} mechanism: when a service type is reachable, the implementations that
    * the jars of the classpath register for it in {@code META-INF/services}, or declare in their
-   * {@code module-info}, are reachable too.
+   * {@code module-info}, are reachable too. It also follows the Spring Boot auto-configuration
+   * registrations: when the auto-configuration machinery is reachable, the auto-configurations that
+   * the jars of the classpath list in their imports file are reachable too.
    *
    * @param mainClassDirectories the directories with the compiled main classes of the project;
    *     directories that do not exist are skipped
@@ -194,6 +196,20 @@ public final class ClassUsageAnalyzer {
 
     private static final String MODULE_INFO = "module-info.class";
 
+    /**
+     * Spring Boot does not load its auto-configurations through bytecode references: it reads the
+     * class names from this file in each jar of the classpath.
+     */
+    private static final String AUTO_CONFIGURATION_IMPORTS =
+        "META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports";
+
+    /**
+     * The auto-configuration machinery: the classes an imports file lists are followed when it is
+     * reachable, which is what a project reaches through {@code @SpringBootApplication}.
+     */
+    private static final String AUTO_CONFIGURATION =
+        "org.springframework.boot.autoconfigure.AutoConfiguration";
+
     private final Map<String, List<Location>> locations = new HashMap<>();
     private final Map<String, List<Location>> services = new HashMap<>();
 
@@ -221,13 +237,22 @@ public final class ClassUsageAnalyzer {
             moduleProvides.putAll(moduleProvidesOf(new Location(entry, path)));
           }
         }
+        // The Spring Boot auto-configurations a jar lists are registered for the machinery that
+        // loads them, like the implementations registered for a service type.
+        for (String path : ClassFiles.listResources(entry, "META-INF/spring/")) {
+          if (AUTO_CONFIGURATION_IMPORTS.equals(path)) {
+            services
+                .computeIfAbsent(AUTO_CONFIGURATION, k -> new ArrayList<>(1))
+                .add(new Location(entry, path));
+          }
+        }
       }
     }
 
     /**
      * The implementations that the classpath registers for a service type, in the provider
-     * configuration files of {@link java.util.ServiceLoader} and in the {@code module-info} of the
-     * jars.
+     * configuration files of {@link java.util.ServiceLoader}, in the {@code module-info} of the
+     * jars, and, for the auto-configuration machinery, in the Spring Boot imports files.
      *
      * @return the fully qualified names of the implementation classes, empty if there are none
      */
