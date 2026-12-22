@@ -10,8 +10,10 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.model.Dependency;
+import org.apache.maven.model.DependencyManagement;
 import org.apache.maven.model.Exclusion;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.io.xpp3.MavenXpp3Writer;
@@ -55,8 +57,8 @@ public class MavenDebloater extends AbstractDebloater<Dependency> {
               "Adding {}:{}:{}:{}",
               dep.getGroupId(),
               dep.getArtifactId(),
-              dep.getVersion(),
-              dep.getScope());
+              logVersion(dep.getVersion()),
+              logVersion(dep.getScope()));
           dep.getExclusions()
               .forEach(excl ->
                   log.info(
@@ -65,8 +67,13 @@ public class MavenDebloater extends AbstractDebloater<Dependency> {
                       excl.getArtifactId(),
                       dep.getGroupId(),
                       dep.getArtifactId(),
-                      dep.getVersion()));
+                      logVersion(dep.getVersion())));
         });
+  }
+
+  /** The version or scope to log: one the dependency management resolves is not written down. */
+  private static String logVersion(String value) {
+    return value == null ? "managed" : value;
   }
 
   @Override
@@ -177,13 +184,46 @@ public class MavenDebloater extends AbstractDebloater<Dependency> {
     Dependency dependency = new Dependency();
     dependency.setGroupId(artifact.getGroupId());
     dependency.setArtifactId(artifact.getArtifactId());
-    dependency.setVersion(artifact.getVersion());
+    final Dependency managed = managedAt(artifact);
+    if (managed == null) {
+      dependency.setVersion(artifact.getVersion());
+      dependency.setScope(artifact.getScope());
+    } else {
+      // The dependency management (a parent or an imported BOM) resolves this version, and the
+      // scope when it declares one: leaving them out keeps the debloated pom in step with the
+      // management when it is upgraded, instead of pinning the versions it resolved to today.
+      if (managed.getScope() == null || !managed.getScope().equals(artifact.getScope())) {
+        dependency.setScope(artifact.getScope());
+      }
+    }
     if (artifact.hasClassifier()) {
       dependency.setClassifier(artifact.getClassifier());
     }
     dependency.setOptional(artifact.isOptional());
-    dependency.setScope(artifact.getScope());
     dependency.setType(artifact.getType());
     return dependency;
+  }
+
+  /**
+   * The dependency management entry of the project that manages this artifact at its resolved
+   * version, or null when the management does not manage it at that version (a version resolved by
+   * mediation is kept explicit).
+   *
+   * @param artifact the resolved artifact
+   * @return the managed dependency, or null
+   */
+  private Dependency managedAt(Artifact artifact) {
+    final DependencyManagement management = project.getDependencyManagement();
+    if (management == null) {
+      return null;
+    }
+    for (Dependency managed : management.getDependencies()) {
+      if (managed.getGroupId().equals(artifact.getGroupId())
+          && managed.getArtifactId().equals(artifact.getArtifactId())
+          && Objects.equals(managed.getVersion(), artifact.getVersion())) {
+        return managed;
+      }
+    }
+    return null;
   }
 }
