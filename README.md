@@ -42,7 +42,7 @@ Importantly, **DepClean does *not* modify your source code or original `pom.xml`
 * Automatically detects and removes unused dependencies from the `pom.xml`, including those inherited from parent projects.
 * Analyzes bytecode of any Java version, up to the latest release, ensuring compatibility with modern Java features.
 * Runs on Java 8 and above: the plugin ships Java 8 bytecode, so it works on legacy toolchains while still analyzing modern bytecode.
-* Follows the `ServiceLoader` mechanism: a JDBC driver, a logging backend or a JUnit engine that is only registered in `META-INF/services` is recognized as used.
+* Follows the `ServiceLoader` mechanism: a JDBC driver, a logging backend or a JUnit engine that is only registered in `META-INF/services` — or only declared in a jar's `module-info` — is recognized as used.
 * Tells you which `compile` or `runtime` dependencies are only used by your tests, so that you can declare them with the `test` scope.
 * Generates a clean and minimal `pom.xml`, free from unused dependencies.
 * Produces detailed, per-dependency usage reports.
@@ -147,7 +147,7 @@ Each node of `depclean-results.json` describes a dependency: its coordinates, `s
 
 - `typeCount`, `usedTypeCount` and `usageRatio`: how many classes the dependency has, and how many of them the project uses. With `includeTypeLists`, `allTypes` and `usedTypes` list them.
 - `usedOnlyByTests`: true for a declared dependency with the `compile` or `runtime` scope that only the tests use. It can be declared with the `test` scope.
-- `usage`, for a used dependency: why it is used. `mainClasses` and `testClasses` are the classes of the project that reference it, `dependencies` the other dependencies that reference it (how the project reaches it without referencing it itself), `services` the service types it provides an implementation of in `META-INF/services`, `xmlResources`, `imports` and `annotationProcessors` its classes found in XML resources, in the imports of the sources and in the annotation processors of the build. `ignored` is true when `ignoreDependencies` or `ignoreScopes` made it used.
+- `usage`, for a used dependency: why it is used. `mainClasses` and `testClasses` are the classes of the project that reference it, `dependencies` the other dependencies that reference it (how the project reaches it without referencing it itself), `services` the service types it provides an implementation of in `META-INF/services` or in its `module-info`, `xmlResources`, `imports` and `annotationProcessors` its classes found in XML resources, in the imports of the sources and in the annotation processors of the build. `ignored` is true when `ignoreDependencies` or `ignoreScopes` made it used.
 - `aggregator`, for a dependency without classes of its own that brings others, such as a Spring Boot starter or `junit-jupiter`: how many of the dependencies with classes it brings (`dependencies`) are used (`usedDependencies`). An aggregator keeps its `status`, usually `bloated`, since its own bytecode cannot be used. The console output lists the declared aggregators in a section of their own.
 
 Every `depclean` run also leaves a machine-readable summary of the analysis in `target/depclean-analysis.json`; the `report` goal reuses it to avoid analysing the project twice (and writes the file back whenever it has to analyse the project itself).
@@ -198,7 +198,8 @@ The bytecode does not tell everything, so DepClean also considers as used:
 - the classes named in XML resources such as Spring XML configurations, `web.xml` or `persistence.xml`,
 - the annotation processors configured for the `maven-processor-plugin`,
 - the implementations registered in `META-INF/services` for a service type that the project can reach
-  (the `ServiceLoader` mechanism), and the JUnit Platform test engines when the project has tests.
+  (the `ServiceLoader` mechanism), the implementations a modular jar declares in its `module-info`
+  (`provides` clauses), and the JUnit Platform test engines when the project has tests.
 
 Whatever these classes reference is followed as well. Usages that only exist at runtime, such as reflection on a
 computed class name, cannot be seen: this is why DepClean reports dependencies as *potentially* unused, and why
