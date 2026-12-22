@@ -43,7 +43,7 @@ jobs:
           distribution: "temurin"
           cache: "maven"
 
-      # The integration tests fork the wrapper's Maven 3.9.x (see it.maven.home in the plugin pom)
+      # The integration tests fork the wrapper's Maven 3.10.x (see it.maven.home in the plugin pom)
       - name: "Build and Verify"
         run: ./mvnw -ntp clean verify --errors
 

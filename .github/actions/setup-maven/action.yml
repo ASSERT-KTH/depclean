@@ -5,7 +5,7 @@ description: >-
 
 inputs:
   version:
-    description: Maven version to install, e.g. 4.0.0-rc-6
+    description: Maven version to install, e.g. 4.0.0-rc-7
     required: true
 
 outputs:
