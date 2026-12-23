@@ -25,12 +25,11 @@ import se.kth.depclean.analysis.GradleDependencyGraph;
 import se.kth.depclean.core.Debloater;
 import se.kth.depclean.core.analysis.graph.ClassUsageGraph;
 import se.kth.depclean.core.analysis.graph.DependencyGraph;
-import se.kth.depclean.core.analysis.model.AggregatorUsage;
 import se.kth.depclean.core.analysis.model.DebloatedDependency;
 import se.kth.depclean.core.analysis.model.DependencyAnalysisInfo;
-import se.kth.depclean.core.analysis.model.DependencyUsage;
 import se.kth.depclean.core.analysis.model.ProjectDependencyAnalysis;
 import se.kth.depclean.core.model.Dependency;
+import se.kth.depclean.core.report.DependencyReportWriter;
 import se.kth.depclean.core.wrapper.DependencyManagerWrapper;
 import se.kth.depclean.core.wrapper.LogWrapper;
 import se.kth.depclean.utils.DependencyUtils;
@@ -334,10 +333,11 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         for (String target : new java.util.TreeSet<>(usages.getValue())) {
           Dependency dependency = dependencyByClass.get(target);
           if (dependency != null) {
-            String edge = usages.getKey() + "," + target + ",";
-            writer.write(edge + canonical(dependency) + "\n");
+            DependencyReportWriter.writeEdge(
+                writer, usages.getKey(), target, canonical(dependency));
             if (createClassUsageCsv) {
-              legacy.write(edge + coordinate(dependency) + "\n");
+              DependencyReportWriter.writeEdge(
+                  legacy, usages.getKey(), target, coordinate(dependency));
             }
           }
         }
@@ -426,40 +426,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         .value(info.status())
         .name("parent")
         .value(canonical(parent));
-    json.name("typeCount").value(info.allTypes().size());
-    json.name("usedTypeCount").value(info.usedTypes().size());
-    json.name("usageRatio")
-        .value(
-            info.allTypes().isEmpty()
-                ? 0.0
-                : (double) info.usedTypes().size() / info.allTypes().size());
-    if (includeTypeLists) {
-      writeStrings(json, "allTypes", info.allTypes());
-      writeStrings(json, "usedTypes", info.usedTypes());
-    }
-    json.name("usedOnlyByTests").value(info.usedOnlyByTests());
-    DependencyUsage usage = info.usage();
-    if (usage != null) {
-      json.name("usage").beginObject();
-      writeStrings(json, "mainClasses", usage.getMainClasses());
-      writeStrings(json, "testClasses", usage.getTestClasses());
-      writeStrings(json, "dependencies", usage.getDependencies());
-      writeStrings(json, "services", usage.getServices());
-      writeStrings(json, "xmlResources", usage.getXmlResourceClasses());
-      writeStrings(json, "imports", usage.getImportedClasses());
-      writeStrings(json, "annotationProcessors", usage.getAnnotationProcessors());
-      json.name("ignored").value(usage.isIgnored()).endObject();
-    }
-    AggregatorUsage aggregator = info.aggregator();
-    if (aggregator != null) {
-      json.name("aggregator")
-          .beginObject()
-          .name("dependencies")
-          .value(aggregator.getDependencies())
-          .name("usedDependencies")
-          .value(aggregator.getUsedDependencies())
-          .endObject();
-    }
+    DependencyReportWriter.writeAnalysis(json, info, includeTypeLists);
     json.name("children").beginArray();
     for (Dependency child :
         graph.getDependenciesForParent(dependency).stream()
@@ -468,15 +435,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
       writeDependency(json, analysis, child, dependency, includeTypeLists, visited);
     }
     json.endArray().endObject();
-  }
-
-  private static void writeStrings(JsonWriter json, String name, Iterable<String> values)
-      throws IOException {
-    json.name(name).beginArray();
-    for (String value : values) {
-      json.value(value);
-    }
-    json.endArray();
+    visited.remove(dependency);
   }
 
   /** Maven-style JAR identifier, including the scope for dependency nodes. */
