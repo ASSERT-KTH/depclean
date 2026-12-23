@@ -15,6 +15,7 @@
 
 # Scripts: shell always LF, Windows scripts always CRLF
 *.sh text eol=lf
+*.py text eol=lf
 mvnw text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
