@@ -5,14 +5,13 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import se.kth.depclean.core.model.ClassName;
 
-/** POJO containing the types in a dependency. */
+/** Classes provided by a dependency and the subset used by the project. */
+@SuppressWarnings("java:S6206") // Records require Java 16 and this module targets Java 8.
 public final class DependencyTypes {
 
-  /** An iterable to store the types. */
-  private Set<ClassName> allTypes;
+  private final Set<ClassName> allTypes;
 
-  /** An iterable to store the used types. */
-  private Set<ClassName> usedTypes;
+  private final Set<ClassName> usedTypes;
 
   public DependencyTypes(Set<ClassName> allTypes, Set<ClassName> usedTypes) {
     this.allTypes = allTypes;

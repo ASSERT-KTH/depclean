@@ -76,14 +76,17 @@ class DependencyUsageExplainerTest implements ProjectContextCreator {
 
   @Test
   void projectClassesReferencingADependencyAreSplitBetweenMainAndTests() {
-    assertThat(usages.get(COMMONS_IO_DEPENDENCY))
-        .isEqualTo(DependencyUsage.builder().mainClass(MAIN).testClass(MAIN_TEST).build());
+    assertThat(usages)
+        .containsEntry(
+            COMMONS_IO_DEPENDENCY,
+            DependencyUsage.builder().mainClass(MAIN).testClass(MAIN_TEST).build());
   }
 
   @Test
   void aDependencyReachedThroughAnotherOneNamesIt() {
-    assertThat(usages.get(COMMONS_LOGGING_DEPENDENCY))
-        .isEqualTo(
+    assertThat(usages)
+        .containsEntry(
+            COMMONS_LOGGING_DEPENDENCY,
             DependencyUsage.builder()
                 .dependency("se.kth.depclean.core.analysis:commons-io:1.0.0")
                 .build());
@@ -91,14 +94,15 @@ class DependencyUsageExplainerTest implements ProjectContextCreator {
 
   @Test
   void aServiceProviderNamesTheServiceType() {
-    assertThat(usages.get(JUNIT_DEPENDENCY))
-        .isEqualTo(DependencyUsage.builder().service(TEST_ENGINE).build());
+    assertThat(usages)
+        .containsEntry(JUNIT_DEPENDENCY, DependencyUsage.builder().service(TEST_ENGINE).build());
   }
 
   @Test
   void classesFoundOutsideTheBytecodeKeepWhereTheyWereFound() {
-    assertThat(usages.get(COMMONS_LANG_DEPENDENCY))
-        .isEqualTo(
+    assertThat(usages)
+        .containsEntry(
+            COMMONS_LANG_DEPENDENCY,
             DependencyUsage.builder()
                 .xmlResourceClass(COMMONS_LANG_CLASS.getValue())
                 .importedClass(COMMONS_LANG_CLASS.getValue())
@@ -107,8 +111,8 @@ class DependencyUsageExplainerTest implements ProjectContextCreator {
 
   @Test
   void anIgnoredDependencyIsUsedWithoutEvidence() {
-    assertThat(usages.get(COMMONS_MATH_DEPENDENCY))
-        .isEqualTo(DependencyUsage.builder().ignored().build());
+    assertThat(usages)
+        .containsEntry(COMMONS_MATH_DEPENDENCY, DependencyUsage.builder().ignored().build());
   }
 
   @Test

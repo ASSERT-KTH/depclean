@@ -15,8 +15,7 @@ class DependencyTest {
   void distinguishesCoordinatesWithCollidingHashes() {
     Dependency first = new Dependency("org.example", "Aa", "1", null);
     Dependency second = new Dependency("org.example", "BB", "1", null);
-    assertThat(first.hashCode()).isEqualTo(second.hashCode());
-    assertThat(first).isNotEqualTo(second);
+    assertThat(first).hasSameHashCodeAs(second).isNotEqualTo(second);
   }
 
   @Test

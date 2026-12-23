@@ -8,7 +8,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -217,8 +216,6 @@ public class ProjectDependencyAnalysisBuilder {
     return result;
   }
 
-  @SuppressWarnings(
-      "java:S6204") // Stream.toList() is Java 16+, this module is built with --release 8
   private Set<Dependency> getUnusedDirectDependencies(Set<Dependency> usedDirectDependencies) {
     return getUnusedDependencies(
         context.getDependencyGraph().directDependencies(), usedDirectDependencies);
@@ -283,11 +280,11 @@ public class ProjectDependencyAnalysisBuilder {
       Set<Dependency> usedDependencies,
       Set<Dependency> unusedDependencies,
       Set<Scope> ignoredScopes) {
+    final Set<String> scopesToIgnore =
+        ignoredScopes.stream().map(Scope::value).collect(Collectors.toSet());
+    log.debug("Scopes to ignore: {}", scopesToIgnore);
     for (Iterator<Dependency> i = unusedDependencies.iterator(); i.hasNext(); ) {
       Dependency unusedDependency = i.next();
-      List<String> scopesToIgnore =
-          ignoredScopes.stream().map(Scope::value).collect(Collectors.toList());
-      log.debug("Scopes to ignore: {}", scopesToIgnore);
       log.debug("Unused dependency scope: {}", unusedDependency.getScope());
       if (scopesToIgnore.contains(unusedDependency.getScope())) {
         log.debug(

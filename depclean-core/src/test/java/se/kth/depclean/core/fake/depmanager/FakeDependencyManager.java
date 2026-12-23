@@ -74,7 +74,7 @@ public class FakeDependencyManager implements DependencyManagerWrapper {
 
   @Override
   public Path getTestDirectory() {
-    return NO_SOURCES;
+    return getSourceDirectory();
   }
 
   @Override

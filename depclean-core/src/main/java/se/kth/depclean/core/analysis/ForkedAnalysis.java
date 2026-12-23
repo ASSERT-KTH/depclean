@@ -168,6 +168,7 @@ public final class ForkedAnalysis {
     final ClassUsageGraph graph =
         new ClassUsageAnalyzer()
             .analyze(mainClassDirectories, testClassDirectories, classpath, mainRoots, testRoots);
+    @SuppressWarnings("java:S106") // stdout carries the graph protocol back to the parent process.
     final BufferedWriter writer =
         new BufferedWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8));
     writeGraph(writer, graph);
@@ -297,11 +298,8 @@ public final class ForkedAnalysis {
   }
 
   private static Set<String> classes(String[] tabSeparated) {
-    final Set<String> names = new LinkedHashSet<>();
-    for (int i = 2; i < tabSeparated.length; i++) {
-      names.add(tabSeparated[i]);
-    }
-    return names;
+    return new LinkedHashSet<>(
+        java.util.Arrays.asList(tabSeparated).subList(2, tabSeparated.length));
   }
 
   private static void writeLine(BufferedWriter writer, String kind, String value)

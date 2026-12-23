@@ -67,35 +67,44 @@ public final class DependencyUsageExplainer {
   }
 
   private void addReferences() {
+    graph.getUsagesPerClass().forEach(this::addReferencesFrom);
+  }
+
+  private void addReferencesFrom(String origin, Set<String> targets) {
     final Set<String> projectClasses = graph.getProjectClasses();
     final Set<String> mainEntryPoints = graph.getMainEntryPoints();
-    for (Map.Entry<String, Set<String>> references : graph.getUsagesPerClass().entrySet()) {
-      final String origin = references.getKey();
-      final Set<String> providers =
-          graph.getServiceProviders().getOrDefault(origin, Collections.emptySet());
-      final boolean fromProject = projectClasses.contains(origin);
-      final Set<Dependency> originOwners = fromProject ? Collections.emptySet() : ownersOf(origin);
-      for (String target : references.getValue()) {
-        for (Dependency owner : ownersOf(target)) {
-          if (!usedDependencies.contains(owner)) {
-            continue;
-          }
-          if (providers.contains(target)) {
-            usageOf(owner).service(origin);
-          } else if (fromProject) {
-            if (mainEntryPoints.contains(origin)) {
-              usageOf(owner).mainClass(origin);
-            } else {
-              usageOf(owner).testClass(origin);
-            }
-          } else {
-            for (Dependency originOwner : originOwners) {
-              if (!originOwner.equals(owner)) {
-                usageOf(owner).dependency(coordinates(originOwner));
-              }
-            }
-          }
+    final Set<String> providers =
+        graph.getServiceProviders().getOrDefault(origin, Collections.emptySet());
+    final boolean fromProject = projectClasses.contains(origin);
+    final Set<Dependency> originOwners = fromProject ? Collections.emptySet() : ownersOf(origin);
+    for (String target : targets) {
+      for (Dependency owner : ownersOf(target)) {
+        if (!usedDependencies.contains(owner)) {
+          continue;
         }
+        if (providers.contains(target)) {
+          usageOf(owner).service(origin);
+        } else if (fromProject) {
+          addProjectReference(owner, origin, mainEntryPoints.contains(origin));
+        } else {
+          addDependencyReferences(owner, originOwners);
+        }
+      }
+    }
+  }
+
+  private void addProjectReference(Dependency owner, String origin, boolean main) {
+    if (main) {
+      usageOf(owner).mainClass(origin);
+    } else {
+      usageOf(owner).testClass(origin);
+    }
+  }
+
+  private void addDependencyReferences(Dependency owner, Set<Dependency> origins) {
+    for (Dependency source : origins) {
+      if (!source.equals(owner)) {
+        usageOf(owner).dependency(coordinates(source));
       }
     }
   }
