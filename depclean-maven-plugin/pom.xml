@@ -23,7 +23,6 @@
   <properties>
     <!-- Dependencies -->
     <doxia.version>2.2.0</doxia.version>
-    <gson.version>2.15.0</gson.version>
     <itf-jupiter-extension.version>0.13.1</itf-jupiter-extension.version>
     <javax.inject.version>1</javax.inject.version>
     <maven-dependency-tree.version>3.3.0</maven-dependency-tree.version>
