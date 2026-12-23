@@ -155,11 +155,32 @@ depclean {{
         self.assertIn("commons-io:commons-io:", block)
         self.assertNotIn("commons-lang3", block)
 
-    def test_failure_then_ignored_dependency_in_a_fork(self):
-        self.analyze(expect_failure=True, failIfUnusedDirect=True)
+    def test_test_only_usage_and_ignored_tests(self):
+        source = self.project / "src/test/java/smoke/Fixture.java"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("package smoke; public class Fixture { "
+                          "org.apache.commons.lang3.StringUtils testOnly; }")
+        self.analyze(failIfUnusedDirect=True)
+        lang = self.library(self.compare(), "org.apache.commons:commons-lang3")
+        self.assertTrue(lang["usedOnlyByTests"])
+        self.assertEqual(["smoke.Fixture"], lang["usage"]["testClasses"])
+        self.analyze(ignoreTests=True)
+        lang = self.library(self.compare(), "org.apache.commons:commons-lang3")
+        self.assertEqual("bloated", lang["status"])
+        self.assertEqual([], lang["usedTypes"])
+
+    def test_skip_precedes_failure_and_report_generation(self):
+        self.analyze(skipDepClean=True, failIfUnusedDirect=True)
+        self.check_no_outputs()
+
+    def check_no_outputs(self):
         for output in ("pom-debloated.xml", "debloated-dependencies.gradle",
                        "target/depclean-results.json", "build/depclean-results.json"):
             self.assertFalse((self.project / output).exists(), output)
+
+    def test_failure_then_ignored_dependency_in_a_fork(self):
+        self.analyze(expect_failure=True, failIfUnusedDirect=True)
+        self.check_no_outputs()
         self.analyze(failIfUnusedDirect=True, forkJvm=True,
                      ignoreDependencies=["org[.]apache[.]commons:commons-lang3:.*"])
         self.assertTrue(self.library(self.compare(), "org.apache.commons:commons-lang3")["usage"]["ignored"])
