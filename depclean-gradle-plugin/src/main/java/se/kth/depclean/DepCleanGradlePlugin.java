@@ -47,7 +47,8 @@ public class DepCleanGradlePlugin implements Plugin<Project> {
                 if (extension == null) {
                   continue;
                 }
-                Project target = extension.getProject() == null ? analyzedProject : extension.getProject();
+                Project target =
+                    extension.getProject() == null ? analyzedProject : extension.getProject();
                 Set<Configuration> configurations =
                     extension.isSkipDepClean()
                         ? Set.of()
@@ -82,7 +83,8 @@ public class DepCleanGradlePlugin implements Plugin<Project> {
         return ignored.contains(name)
             || switch (name) {
               case "compileClasspath", "runtimeClasspath" -> ignored.contains("compile");
-              case "testCompileClasspath", "testRuntimeClasspath" -> ignored.contains("testCompile");
+              case "testCompileClasspath", "testRuntimeClasspath" ->
+                  ignored.contains("testCompile");
               default -> false;
             };
       });

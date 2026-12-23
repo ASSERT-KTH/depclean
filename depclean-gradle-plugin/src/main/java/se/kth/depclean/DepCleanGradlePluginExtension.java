@@ -138,7 +138,6 @@ public class DepCleanGradlePluginExtension {
     return failIfUnusedInheritedTransitive || failIfUnusedInherited;
   }
 
-
   @Nullable
   public Project getProject() {
     return project;
