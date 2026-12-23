@@ -111,11 +111,11 @@ class DepCleanGradleFT extends Specification {
 
         when:
         project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
-        BuildResult buildResult = createRunner(json_should_be_correct, "build")
+        BuildResult buildResult = createRunner(json_should_be_correct, "testClasses")
         BuildResult debloatResult = createRunner(json_should_be_correct, "debloat")
 
         then:
-        assert checkTaskOutcome(buildResult.task(":build").getOutcome())
+        assert checkTaskOutcome(buildResult.task(":testClasses").getOutcome())
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
         assert generatedResultDotJson.exists()
