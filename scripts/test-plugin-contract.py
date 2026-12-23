@@ -140,6 +140,15 @@ depclean {{
         nodes = self.compare()
         self.assertEqual(["lib.Base"], nodes["contract:dual:jar:1:compile"]["usedTypes"])
         self.assertEqual(["lib.Extra"], nodes["contract:dual:jar:extra:1:compile"]["usedTypes"])
+        report_goal = GOAL.rsplit(":", 1)[0] + ":report"
+        subprocess.run([MVN, "-ntp", report_goal], cwd=self.project, check=True)
+        subprocess.run([GRADLE, "depcleanReport", "--warning-mode", "fail"],
+                       cwd=self.project, check=True)
+        for name in ("target/reports/depclean.html", "build/reports/depclean.html"):
+            html = (self.project / name).read_text()
+            self.assertIn("dual:jar:extra", html, name)
+            self.assertIn("lib.Base", html, name)
+            self.assertIn("lib.Extra", html, name)
         self.assertIn("contract:dual:1:extra", self.compile_generated())
 
     def test_reports(self):

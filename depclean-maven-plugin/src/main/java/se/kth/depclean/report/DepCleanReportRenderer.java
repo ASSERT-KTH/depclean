@@ -198,7 +198,7 @@ public final class DepCleanReportRenderer extends AbstractMavenReportRenderer {
         tableRow(
             new String[] {
               entry.getGroupId(),
-              entry.getArtifactId(),
+              entry.reportArtifactId(),
               entry.getVersion(),
               entry.getScope(),
               formatSize(entry.getSizeBytes()),
@@ -287,7 +287,7 @@ public final class DepCleanReportRenderer extends AbstractMavenReportRenderer {
         tableRow(
             new String[] {
               entry.getGroupId(),
-              entry.getArtifactId(),
+              entry.reportArtifactId(),
               entry.getVersion(),
               entry.getScope(),
               formatSize(entry.getSizeBytes())
@@ -317,7 +317,7 @@ public final class DepCleanReportRenderer extends AbstractMavenReportRenderer {
             tableRow(
                 new String[] {
                   entry.getGroupId(),
-                  entry.getArtifactId(),
+                  entry.reportArtifactId(),
                   entry.getVersion(),
                   entry.getScope(),
                   createLinkPatternedText(category.title, "#" + category.anchor),

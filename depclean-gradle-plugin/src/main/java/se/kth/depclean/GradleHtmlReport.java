@@ -74,9 +74,17 @@ final class GradleHtmlReport {
     html.append(
         "<table><tr><th>Coordinates and scope</th><th>Bytes</th><th>Used classes</th><th>Usage</th></tr>");
     for (Dependency dependency :
-        dependencies.stream().sorted(Comparator.comparing(Dependency::toString)).toList()) {
+        dependencies.stream().sorted(Comparator.comparing(Dependency::artifactKey)).toList()) {
       html.append("<tr><td>")
-          .append(escape(dependency.toString()))
+          .append(
+              escape(
+                  dependency.getGroupId()
+                      + ":"
+                      + dependency.reportArtifactId()
+                      + ":"
+                      + dependency.getVersion()
+                      + ":"
+                      + dependency.getScope()))
           .append(NEXT_CELL)
           .append(dependency.getSize())
           .append(NEXT_CELL);

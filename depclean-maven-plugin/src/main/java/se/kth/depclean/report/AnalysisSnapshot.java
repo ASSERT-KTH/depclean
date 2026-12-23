@@ -46,7 +46,7 @@ public final class AnalysisSnapshot {
    * The version of the file format. A snapshot written with another version, e.g. by an older
    * plugin, misses information and is not reused.
    */
-  public static final int FORMAT_VERSION = 2;
+  public static final int FORMAT_VERSION = 3;
 
   // Assigned in the constructor, not inline, so that it is read from the file and not inlined
   private final int formatVersion;
@@ -290,6 +290,7 @@ public final class AnalysisSnapshot {
 
     private final String groupId;
     private final String artifactId;
+    private final String reportArtifactId;
     private final String version;
     @Nullable private final String scope;
     private final long sizeBytes;
@@ -328,6 +329,32 @@ public final class AnalysisSnapshot {
         Collection<String> usedClasses,
         @Nullable Usage usage,
         @Nullable Aggregator aggregator) {
+      this(
+          groupId,
+          artifactId,
+          version,
+          scope,
+          sizeBytes,
+          totalClasses,
+          usedClasses,
+          usage,
+          aggregator,
+          artifactId);
+    }
+
+    @SuppressWarnings("java:S107") // Snapshot fields match the resolved artifact and its usage.
+    private Entry(
+        String groupId,
+        String artifactId,
+        String version,
+        @Nullable String scope,
+        long sizeBytes,
+        int totalClasses,
+        Collection<String> usedClasses,
+        @Nullable Usage usage,
+        @Nullable Aggregator aggregator,
+        String reportArtifactId) {
+      this.reportArtifactId = reportArtifactId;
       this.usage = usage;
       this.aggregator = aggregator;
       this.groupId = groupId;
@@ -364,7 +391,8 @@ public final class AnalysisSnapshot {
           usage == null ? null : Usage.from(usage),
           aggregator == null
               ? null
-              : new Aggregator(aggregator.getDependencies(), aggregator.getUsedDependencies()));
+              : new Aggregator(aggregator.getDependencies(), aggregator.getUsedDependencies()),
+          dependency.reportArtifactId());
     }
 
     public String getGroupId() {
@@ -408,9 +436,13 @@ public final class AnalysisSnapshot {
       return aggregator;
     }
 
-    /** The {@code groupId:artifactId:version} coordinate. */
+    String reportArtifactId() {
+      return reportArtifactId;
+    }
+
+    /** The display coordinate, including type and classifier for variant artifacts. */
     public String coordinate() {
-      return groupId + ":" + artifactId + ":" + version;
+      return groupId + ":" + reportArtifactId + ":" + version;
     }
   }
 
