@@ -265,6 +265,19 @@ class DepCleanGradleFT extends Specification {
         !new File(dir, "build/depclean-results.json").exists()
         !new File(dir, "debloated-dependencies.gradle").exists()
 
+        when: 'the analysis task honors the same build failure policy'
+        def failed = GradleRunner.create()
+                .withProjectDir(dir)
+                .withPluginClasspath()
+                .withArguments("debloat")
+                .withDebug(true)
+                .buildAndFail()
+
+        then:
+        failed.task(":debloat").outcome == TaskOutcome.FAILED
+        failed.output.contains("Build failed due to unused direct dependencies")
+        !new File(dir, "build/depclean-results.json").exists()
+
         cleanup:
         dir.deleteDir()
     }
