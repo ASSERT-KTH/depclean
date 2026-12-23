@@ -32,6 +32,7 @@ import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.reporting.AbstractMavenReport;
 import org.apache.maven.reporting.MavenReportException;
 import org.apache.maven.shared.dependency.graph.DependencyGraphBuilder;
+import se.kth.depclean.core.AnalysisOptions;
 import se.kth.depclean.core.DepCleanManager;
 import se.kth.depclean.core.analysis.AnalysisFailureException;
 import se.kth.depclean.core.analysis.model.ProjectDependencyAnalysis;
@@ -157,19 +158,12 @@ public class DepCleanReportMojo extends AbstractMavenReport {
     ProjectDependencyAnalysis analysis =
         new DepCleanManager(
                 manager,
-                false,
-                ignoreTests,
-                ignoreScopes,
-                ignoreDependencies,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                forkJvm)
+                AnalysisOptions.builder()
+                    .ignoreTests(ignoreTests)
+                    .ignoreScopes(ignoreScopes)
+                    .ignoreDependencies(ignoreDependencies)
+                    .forkJvm(forkJvm)
+                    .build())
             .execute();
     if (analysis == null) {
       throw new MavenReportException("DepClean did not analyse the project");

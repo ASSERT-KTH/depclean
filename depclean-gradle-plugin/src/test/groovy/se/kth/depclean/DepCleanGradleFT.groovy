@@ -282,6 +282,30 @@ class DepCleanGradleFT extends Specification {
         dir.deleteDir()
     }
 
+    def "keeps distinct compile and runtime declarations for the same module"() {
+        given:
+        def used = new DebloatedDependency(new Dependency("example", "lib", "1", "compile", null), [] as Set)
+        def names = ["compileOnly", "runtimeOnly"] as Set
+
+        expect:
+        GradleDependencyManager.dependenciesBlock([used] as Set, ["example:lib": names]).readLines() ==
+            ["dependencies {", "    compileOnly('example:lib:1')", "    runtimeOnly('example:lib:1')", "}"]
+    }
+
+    def "unresolved dependencies fail analysis instead of producing a partial report"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.plugins.apply("java")
+        project.dependencies.add("implementation", "example:unavailable:1")
+
+        when:
+        new GradleDependencyManager(project, [project.configurations.compileClasspath] as Set)
+
+        then:
+        def failure = thrown(org.gradle.api.GradleException)
+        failure.message.contains("compileClasspath")
+    }
+
     def "generated Gradle dependencies exclude unused children in stable order"() {
         given:
         def root = new Dependency("example", "lib", "1", "testCompile", null)
@@ -289,7 +313,7 @@ class DepCleanGradleFT extends Specification {
         def used = new DebloatedDependency(root, children as Set)
 
         expect:
-        GradleDependencyManager.dependenciesBlock([used] as Set) == """dependencies {
+        GradleDependencyManager.dependenciesBlock([used] as Set, [:]) == """dependencies {
     testImplementation('example:lib:1') {
         exclude group: 'example', module: 'a'
         exclude group: 'example', module: 'z'

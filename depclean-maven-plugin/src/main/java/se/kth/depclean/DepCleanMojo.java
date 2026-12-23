@@ -30,6 +30,7 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.shared.dependency.graph.DependencyGraphBuilder;
+import se.kth.depclean.core.AnalysisOptions;
 import se.kth.depclean.core.DepCleanManager;
 import se.kth.depclean.core.analysis.AnalysisFailureException;
 import se.kth.depclean.core.analysis.model.ProjectDependencyAnalysis;
@@ -182,19 +183,21 @@ public class DepCleanMojo extends AbstractMojo {
       ProjectDependencyAnalysis analysis =
           new DepCleanManager(
                   manager,
-                  skipDepClean,
-                  ignoreTests,
-                  ignoreScopes,
-                  ignoreDependencies,
-                  failIfUnusedDirect,
-                  failIfUnusedTransitive,
-                  failIfUnusedInheritedDirect,
-                  failIfUnusedInheritedTransitive,
-                  createPomDebloated,
-                  createResultJson,
-                  createCallGraphCsv,
-                  includeTypeLists,
-                  forkJvm)
+                  AnalysisOptions.builder()
+                      .skipDepClean(skipDepClean)
+                      .ignoreTests(ignoreTests)
+                      .ignoreScopes(ignoreScopes)
+                      .ignoreDependencies(ignoreDependencies)
+                      .failIfUnusedDirect(failIfUnusedDirect)
+                      .failIfUnusedTransitive(failIfUnusedTransitive)
+                      .failIfUnusedInheritedDirect(failIfUnusedInheritedDirect)
+                      .failIfUnusedInheritedTransitive(failIfUnusedInheritedTransitive)
+                      .createPomDebloated(createPomDebloated)
+                      .createResultJson(createResultJson)
+                      .createCallGraphCsv(createCallGraphCsv)
+                      .includeTypeLists(includeTypeLists)
+                      .forkJvm(forkJvm)
+                      .build())
               .execute();
       if (analysis != null) {
         writeSnapshot(analysis, manager);
