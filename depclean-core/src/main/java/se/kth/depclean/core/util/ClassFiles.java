@@ -69,27 +69,32 @@ public final class ClassFiles {
         }
       }
     } else if (classpathEntry.isFile() && classpathEntry.getName().endsWith(".jar")) {
-      try (ZipFile zip = new ZipFile(classpathEntry)) {
-        if (zip.size() > MAX_ENTRIES) {
-          return resources;
-        }
-        final Enumeration<? extends ZipEntry> entries = zip.entries();
-        while (entries.hasMoreElements()) {
-          final ZipEntry entry = entries.nextElement();
-          final String path = entry.getName();
-          if (!entry.isDirectory()
-              && path.length() <= MAX_ENTRY_NAME_LENGTH
-              && path.startsWith(directory)
-              && path.indexOf('/', directory.length()) < 0) {
-            resources.add(path);
-          }
-        }
-      } catch (IOException e) {
-        log.warn("Unable to list the files of {}: {}", classpathEntry, e.getMessage());
-      }
+      listJarResources(classpathEntry, directory, resources);
     }
     Collections.sort(resources);
     return resources;
+  }
+
+  private static void listJarResources(
+      File classpathEntry, String directory, List<String> resources) {
+    try (ZipFile zip = new ZipFile(classpathEntry)) {
+      if (zip.size() > MAX_ENTRIES) {
+        return;
+      }
+      final Enumeration<? extends ZipEntry> entries = zip.entries();
+      while (entries.hasMoreElements()) {
+        final ZipEntry entry = entries.nextElement();
+        final String path = entry.getName();
+        if (!entry.isDirectory()
+            && path.length() <= MAX_ENTRY_NAME_LENGTH
+            && path.startsWith(directory)
+            && path.indexOf('/', directory.length()) < 0) {
+          resources.add(path);
+        }
+      }
+    } catch (IOException e) {
+      log.warn("Unable to list the files of {}: {}", classpathEntry, e.getMessage());
+    }
   }
 
   private static Map<String, String> listJar(File jar) {

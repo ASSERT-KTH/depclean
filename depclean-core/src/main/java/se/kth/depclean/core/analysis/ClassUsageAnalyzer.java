@@ -127,33 +127,7 @@ public final class ClassUsageAnalyzer {
     pending.addAll(entryPoints);
 
     try (Classpath index = new Classpath(classpath)) {
-      // Project classes are analyzed already, but can be a service type themselves.
-      final Set<String> visited = new HashSet<>();
-      while (!pending.isEmpty()) {
-        final String className = pending.pop();
-        if (!visited.add(className)) {
-          continue;
-        }
-        final Set<String> references = new HashSet<>();
-        if (!projectClasses.contains(className)) {
-          final Set<String> bytecodeReferences = index.referencesOf(className);
-          if (bytecodeReferences != null) {
-            usagesPerClass.put(className, references);
-            references.addAll(bytecodeReferences);
-          }
-        }
-        final Set<String> providers = index.providersOf(className);
-        if (!providers.isEmpty()) {
-          serviceProviders.put(className, providers);
-          usagesPerClass.computeIfAbsent(className, k -> references).addAll(providers);
-          references.addAll(providers);
-        }
-        for (String reference : references) {
-          if (!visited.contains(reference)) {
-            pending.push(reference);
-          }
-        }
-      }
+      followReferences(index, projectClasses, pending, usagesPerClass, serviceProviders);
     }
     log.debug(
         "Analyzed {} project classes and {} classpath classes",
@@ -161,6 +135,40 @@ public final class ClassUsageAnalyzer {
         usagesPerClass.size() - projectClasses.size());
     return new ClassUsageGraph(
         projectClasses, mainEntryPoints, entryPoints, usagesPerClass, serviceProviders);
+  }
+
+  private static void followReferences(
+      Classpath index,
+      Set<String> projectClasses,
+      Deque<String> pending,
+      Map<String, Set<String>> usagesPerClass,
+      Map<String, Set<String>> serviceProviders) {
+    // Project classes are analyzed already, but can be a service type themselves.
+    final Set<String> visited = new HashSet<>();
+    while (!pending.isEmpty()) {
+      final String className = pending.pop();
+      if (!visited.add(className)) {
+        continue;
+      }
+      final Set<String> references = new HashSet<>();
+      final Set<String> bytecodeReferences =
+          projectClasses.contains(className) ? null : index.referencesOf(className);
+      if (bytecodeReferences != null) {
+        usagesPerClass.put(className, references);
+        references.addAll(bytecodeReferences);
+      }
+      final Set<String> providers = index.providersOf(className);
+      if (!providers.isEmpty()) {
+        serviceProviders.put(className, providers);
+        usagesPerClass.computeIfAbsent(className, k -> references).addAll(providers);
+        references.addAll(providers);
+      }
+      for (String reference : references) {
+        if (!visited.contains(reference)) {
+          pending.push(reference);
+        }
+      }
+    }
   }
 
   private static void analyzeProjectDirectory(
@@ -256,31 +264,32 @@ public final class ClassUsageAnalyzer {
      */
     Set<String> providersOf(String serviceType) {
       final Set<String> providers = new LinkedHashSet<>();
-      final List<Location> configurations = services.get(serviceType);
-      if (configurations != null) {
-        for (Location configuration : configurations) {
-          try {
-            final byte[] content = read(configuration);
-            if (content != null) {
-              for (String line : new String(content, StandardCharsets.UTF_8).split("\\R", -1)) {
-                final int comment = line.indexOf('#');
-                final String provider = (comment < 0 ? line : line.substring(0, comment)).trim();
-                if (!provider.isEmpty()) {
-                  providers.add(provider);
-                }
-              }
-            }
-          } catch (IOException e) {
-            log.warn(
-                "Unable to read {} in {}: {}",
-                configuration.path,
-                configuration.container,
-                e.getMessage());
+      for (Location configuration : services.getOrDefault(serviceType, Collections.emptyList())) {
+        try {
+          final byte[] content = read(configuration);
+          if (content != null) {
+            addServiceProviders(providers, content);
           }
+        } catch (IOException e) {
+          log.warn(
+              "Unable to read {} in {}: {}",
+              configuration.path,
+              configuration.container,
+              e.getMessage());
         }
       }
       providers.addAll(moduleProvides.getOrDefault(serviceType, Collections.emptySet()));
       return providers;
+    }
+
+    private static void addServiceProviders(Set<String> providers, byte[] content) {
+      for (String line : new String(content, StandardCharsets.UTF_8).split("\\R", -1)) {
+        final int comment = line.indexOf('#');
+        final String provider = (comment < 0 ? line : line.substring(0, comment)).trim();
+        if (!provider.isEmpty()) {
+          providers.add(provider);
+        }
+      }
     }
 
     /** Accumulates providers across modules that implement the same service. */

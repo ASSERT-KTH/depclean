@@ -18,7 +18,7 @@ public final class ImportsAnalyzer {
 
   private static final Logger log = LoggerFactory.getLogger(ImportsAnalyzer.class);
 
-  private static final String[] SOURCE_FILE_EXTENSIONS = new String[] {"java"};
+  private static final String[] SOURCE_FILE_EXTENSIONS = {"java"};
 
   /** A directory with Java source files. */
   private final Path directoryPath;
