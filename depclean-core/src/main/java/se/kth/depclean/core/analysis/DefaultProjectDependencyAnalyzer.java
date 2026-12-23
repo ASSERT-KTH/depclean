@@ -77,7 +77,8 @@ public class DefaultProjectDependencyAnalyzer {
     }
 
     final Set<String> mainRoots = names(projectContext.getExtraClasses());
-    final Set<String> testRoots = names(projectContext.getExtraTestClasses());
+    final Set<String> testRoots =
+        analyzeTests ? names(projectContext.getExtraTestClasses()) : Collections.emptySet();
     final ClassUsageGraph classUsageGraph =
         forkJvm
             ? ForkedAnalysis.analyzeForked(
