@@ -8,6 +8,9 @@ import org.jspecify.annotations.Nullable;
 /** This extension class allows you to add optional parameters to the default (debloat) task. */
 public class DepCleanGradlePluginExtension {
 
+  /** Creates an extension with all optional reports and failure checks disabled. */
+  public DepCleanGradlePluginExtension() {}
+
   /** The Gradle project to analyze. */
   @Nullable public Project project = null;
 
@@ -98,22 +101,27 @@ public class DepCleanGradlePluginExtension {
   /** Fail for unused inherited transitive dependencies. */
   public boolean failIfUnusedInheritedTransitive;
 
+  /** {@return the configured {@link #forkJvm} value} */
   public boolean isForkJvm() {
     return forkJvm;
   }
 
+  /** {@return the configured {@link #includeTypeLists} value} */
   public boolean isIncludeTypeLists() {
     return includeTypeLists;
   }
 
+  /** {@return whether either CSV option is enabled} */
   public boolean isCreateCallGraphCsv() {
     return createCallGraphCsv || createClassUsageCsv;
   }
 
+  /** {@return whether either test filter is enabled} */
   public boolean isIgnoreTests() {
     return ignoreTests || ignoreTest;
   }
 
+  /** {@return combined coordinate patterns from both dependency filters} */
   public Set<String> getIgnoreDependencies() {
     Set<String> patterns = new HashSet<>(ignoreDependencies);
     if (ignoreDependency != null) {
@@ -122,6 +130,7 @@ public class DepCleanGradlePluginExtension {
     return patterns;
   }
 
+  /** {@return ignored scopes after mapping test to testCompile} */
   public Set<String> getIgnoreScopes() {
     Set<String> scopes = new HashSet<>(ignoreScopes);
     if (isIgnoreTests() || scopes.contains("test")) {
@@ -130,56 +139,69 @@ public class DepCleanGradlePluginExtension {
     return scopes;
   }
 
+  /** {@return whether unused direct inherited dependencies fail the build} */
   public boolean isFailIfUnusedInheritedDirect() {
     return failIfUnusedInheritedDirect || failIfUnusedInherited;
   }
 
+  /** {@return whether unused transitive inherited dependencies fail the build} */
   public boolean isFailIfUnusedInheritedTransitive() {
     return failIfUnusedInheritedTransitive || failIfUnusedInherited;
   }
 
+  /** {@return the project override, or null to analyze the current project} */
   @Nullable
   public Project getProject() {
     return project;
   }
 
+  /** {@return the configured {@link #skipDepClean} value} */
   public boolean isSkipDepClean() {
     return skipDepClean;
   }
 
+  /** {@return the configured {@link #ignoreTest} value} */
   public boolean isIgnoreTest() {
     return ignoreTest;
   }
 
+  /** {@return the configured {@link #failIfUnusedDirect} value} */
   public boolean isFailIfUnusedDirect() {
     return failIfUnusedDirect;
   }
 
+  /** {@return the configured {@link #failIfUnusedTransitive} value} */
   public boolean isFailIfUnusedTransitive() {
     return failIfUnusedTransitive;
   }
 
+  /** {@return the configured {@link #failIfUnusedInherited} value} */
   public boolean isFailIfUnusedInherited() {
     return failIfUnusedInherited;
   }
 
+  /** {@return the configured {@link #createBuildDebloated} value} */
   public boolean isCreateBuildDebloated() {
     return createBuildDebloated;
   }
 
+  /** {@return the configured {@link #createResultJson} value} */
   public boolean isCreateResultJson() {
     return createResultJson;
   }
 
+  /** {@return the configured {@link #createClassUsageCsv} value} */
   public boolean isCreateClassUsageCsv() {
     return createClassUsageCsv;
   }
 
+  /** {@return the configured {@link #ignoreConfiguration} value} */
   @Nullable
   public Set<String> getIgnoreConfiguration() {
     return ignoreConfiguration;
   }
 
+  /** {@return the configured {@link #ignoreDependency} value} */
   @Nullable
   public Set<String> getIgnoreDependency() {
     return ignoreDependency;

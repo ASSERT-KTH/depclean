@@ -17,24 +17,30 @@ import org.gradle.api.tasks.TaskAction;
 @CacheableTask
 public abstract class DepCleanGradleTask extends DefaultTask {
 
-  /** Serializable Gradle model snapshots, one per project analyzed by this task. */
+  /** Creates the task whose input properties Gradle supplies. */
+  public DepCleanGradleTask() {}
+
+  /** {@return serializable Gradle model snapshots, one per project analyzed by this task} */
   @Input
   public abstract ListProperty<String> getAnalysisData();
 
-  /** Source files, compiled project classes, and files in resolved dependency configurations. */
+  /**
+   * {@return source files, compiled project classes, and files in resolved dependency
+   * configurations}
+   */
   @InputFiles
   @PathSensitive(PathSensitivity.RELATIVE)
   public abstract ConfigurableFileCollection getAnalysisInputs();
 
-  /** Reports produced according to the extension options. */
+  /** {@return reports produced according to the extension options} */
   @OutputFiles
   public abstract ConfigurableFileCollection getAnalysisOutputs();
 
-  /** Marker output for analysis runs where the user did not request a report file. */
+  /** {@return marker output for analysis runs where the user did not request a report file} */
   @OutputFile
   public abstract RegularFileProperty getAnalysisMarker();
 
-  /** Action that analyzes the project dependencies and show the results. */
+  /** Analyzes each project and records successful completion. */
   @TaskAction
   public void analyzeProject() {
     java.util.List<String> snapshots = getAnalysisData().get();

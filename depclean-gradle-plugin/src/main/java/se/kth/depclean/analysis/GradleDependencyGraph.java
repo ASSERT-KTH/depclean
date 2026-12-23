@@ -25,7 +25,11 @@ public final class GradleDependencyGraph implements DependencyGraph {
   private final Set<Dependency> inheritedTransitive = new HashSet<>();
   private final Map<Dependency, Set<Dependency>> children = new HashMap<>();
 
-  /** Recreates the dependency graph from the serializable task snapshot. */
+  /**
+   * Recreates the dependency graph from the serializable task snapshot.
+   *
+   * @param snapshot the serialized dependency nodes and edges
+   */
   public GradleDependencyGraph(JsonObject snapshot) {
     JsonObject projectJson = snapshot.getAsJsonObject("projectDependency");
     this.project = dependency(projectJson);
@@ -63,6 +67,13 @@ public final class GradleDependencyGraph implements DependencyGraph {
     inheritedTransitive.removeAll(transitive);
   }
 
+  /**
+   * Collects dependencies from the selected classpaths.
+   *
+   * @param project the project under analysis
+   * @param configurations resolvable classpaths after applying filters
+   * @param selfDeclaredModules group and module names declared in this project
+   */
   public GradleDependencyGraph(
       org.gradle.api.Project project,
       Set<Configuration> configurations,
@@ -144,7 +155,11 @@ public final class GradleDependencyGraph implements DependencyGraph {
     return configuration;
   }
 
-  /** Adds a dependency graph snapshot to a task input. */
+  /**
+   * Adds a dependency graph snapshot to a task input.
+   *
+   * @param snapshot the task input to populate
+   */
   public void writeSnapshot(JsonObject snapshot) {
     JsonObject projectJson = new JsonObject();
     writeDependency(projectJson, project);

@@ -307,7 +307,10 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     ClassUsageGraph usageGraph = analysis.getClassUsageGraph();
     try (var writer =
             Files.newBufferedWriter(
-                file, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                file,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.APPEND);
         var legacy =
             createClassUsageCsv
                 ? Files.newBufferedWriter(buildDirectory.resolve("class-usage.csv"))
@@ -365,10 +368,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
       json.name("allTypes").beginArray().endArray();
       json.name("usedTypes").beginArray().endArray();
     }
-    json.name("usedOnlyByTests")
-        .value(false)
-        .name("children")
-        .beginArray();
+    json.name("usedOnlyByTests").value(false).name("children").beginArray();
     Set<Dependency> topLevel = new HashSet<>(graph.directDependencies());
     topLevel.addAll(graph.inheritedDirectDependencies());
     for (Dependency dependency :

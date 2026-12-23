@@ -14,13 +14,20 @@ import se.kth.depclean.utils.DependencyUtils;
 /** Registers a cacheable task backed by serializable snapshots of Gradle project models. */
 public class DepCleanGradlePlugin implements Plugin<Project> {
 
+  /** Creates the plugin that registers the depclean extension and debloat task. */
+  public DepCleanGradlePlugin() {}
+
   @Override
   public void apply(@NonNull Project project) {
     project.getExtensions().create("depclean", DepCleanGradlePluginExtension.class);
     createTask(project);
   }
 
-  /** Registers the task that analyzes this project. */
+  /**
+   * Registers the analysis task.
+   *
+   * @param project the project that owns the task
+   */
   public void createTask(Project project) {
     project
         .getTasks()
