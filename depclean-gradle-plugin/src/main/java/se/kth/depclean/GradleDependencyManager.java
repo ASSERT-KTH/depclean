@@ -26,6 +26,7 @@ import se.kth.depclean.core.Debloater;
 import se.kth.depclean.core.analysis.graph.ClassUsageGraph;
 import se.kth.depclean.core.analysis.graph.DependencyGraph;
 import se.kth.depclean.core.analysis.model.AggregatorUsage;
+import se.kth.depclean.core.analysis.model.DebloatedDependency;
 import se.kth.depclean.core.analysis.model.DependencyAnalysisInfo;
 import se.kth.depclean.core.analysis.model.DependencyUsage;
 import se.kth.depclean.core.analysis.model.ProjectDependencyAnalysis;
@@ -234,32 +235,45 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
   public Debloater getDebloater(ProjectDependencyAnalysis analysis) {
     return () -> {
       File output = projectDirectory.resolve("debloated-dependencies.gradle").toFile();
-      StringBuilder text = new StringBuilder("dependencies {\n");
-      Set<Dependency> dependenciesToWrite = new HashSet<>(analysis.getUsedDirectDependencies());
-      dependenciesToWrite.addAll(analysis.getUsedTransitiveDependencies());
-      for (Dependency dependency :
-          dependenciesToWrite.stream()
-              .sorted(java.util.Comparator.comparing(Dependency::toString))
-              .toList()) {
-        String configuration =
-            dependency.getScope() != null
-                    && dependency.getScope().toLowerCase(java.util.Locale.ROOT).contains("test")
-                ? "testImplementation"
-                : "implementation";
-        text.append("    ")
-            .append(configuration)
-            .append(" '")
-            .append(dependency.getGroupId())
-            .append(':')
-            .append(dependency.getDependencyId())
-            .append(':')
-            .append(dependency.getVersion())
-            .append("'\n");
-      }
-      text.append("}\n");
-      java.nio.file.Files.writeString(output.toPath(), text);
+      Files.writeString(output.toPath(), dependenciesBlock(analysis.getUsedDependencies()));
       logger.lifecycle("debloated-dependencies.gradle file created in: " + output);
     };
+  }
+
+  static String dependenciesBlock(Set<DebloatedDependency> dependencies) {
+    StringBuilder text = new StringBuilder("dependencies {\n");
+    for (DebloatedDependency dependency :
+        dependencies.stream()
+            .sorted(java.util.Comparator.comparing(Dependency::toString))
+            .toList()) {
+      String configuration =
+          dependency.getScope() != null
+                  && dependency.getScope().toLowerCase(java.util.Locale.ROOT).contains("test")
+              ? "testImplementation"
+              : "implementation";
+      text.append("    ")
+          .append(configuration)
+          .append("('")
+          .append(quote(coordinate(dependency)))
+          .append("')");
+      if (!dependency.getExclusions().isEmpty()) {
+        text.append(" {\n");
+        for (Dependency excluded :
+            dependency.getExclusions().stream()
+                .sorted(java.util.Comparator.comparing(Dependency::toString))
+                .toList()) {
+          text.append("        exclude group: '")
+              .append(quote(excluded.getGroupId()))
+              .append("', module: '")
+              .append(quote(excluded.getDependencyId()))
+              .append("'\n");
+        }
+        text.append("    }");
+      }
+      text.append('\n');
+    }
+    text.append("}\n");
+    return text.toString();
   }
 
   @Override
@@ -476,7 +490,15 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         + (scope == null || scope.isEmpty() ? "" : ":" + scope);
   }
 
-  private static String coordinate(Dependency dependency) {
+  private static String quote(String value) {
+    return value
+        .replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r");
+  }
+
+  static String coordinate(Dependency dependency) {
     return dependency.getGroupId()
         + ":"
         + dependency.getDependencyId()
