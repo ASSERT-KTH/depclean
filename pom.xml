@@ -273,7 +273,6 @@
             </googleJavaFormat>
           </java>
         </configuration>
-        <!-- check for latest -->
         <executions>
           <execution>
             <goals>
@@ -283,8 +282,7 @@
         </executions>
       </plugin>
 
-      <!--JaCoCo
-      plugin-->
+      <!-- JaCoCo -->
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
