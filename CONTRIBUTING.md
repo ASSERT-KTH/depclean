@@ -54,6 +54,16 @@ The regular suite supplies the JaCoCo coverage report.
 - By default the integration tests fork the same Maven that runs the build (the wrapper's 3.10.x). To run them against another Maven distribution, e.g. Maven 4, point `it.maven.home` at its installation directory: `./mvnw clean verify -Dit.maven.home=/opt/apache-maven-4.0.0-rc-7`. CI only smoke-tests the plugin on the Maven 4 version listed in [build.yml](.github/workflows/build.yml), so run this locally when touching the Maven integration.
 - Coverage is collected with JaCoCo and reported to [Codecov](https://codecov.io/gh/ASSERT-KTH/depclean).
 
+### Checking the guides
+
+After installing both plugins locally as shown below, run `python3 scripts/test-guide-examples.py`.
+It uses the configuration blocks from both plugin READMEs in temporary consumer builds.
+The Maven example uses the locally installed version in place of the documented release.
+
+Run `lychee --offline --include-fragments '*.md' 'depclean-*/README.md'` to check local links,
+images and anchors. The [link workflow](.github/workflows/links.yml) also checks external
+destinations weekly and on manual runs.
+
 ### Measuring analysis performance
 
 Use the same JDK, machine and dependency cache for comparisons. Install both plugins from the
