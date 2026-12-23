@@ -3,11 +3,13 @@ package se.kth.depclean;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.tasks.SourceSetContainer;
 import org.jspecify.annotations.NonNull;
+import se.kth.depclean.utils.DependencyUtils;
 
 /** Registers a cacheable task backed by serializable snapshots of Gradle project models. */
 public class DepCleanGradlePlugin implements Plugin<Project> {
@@ -45,23 +47,47 @@ public class DepCleanGradlePlugin implements Plugin<Project> {
                 if (extension == null) {
                   continue;
                 }
-                snapshots.add(DepCleanGradleAction.snapshot(analyzedProject));
-                task.getAnalysisInputs().from(analyzedProject.fileTree("src"));
-                task.getAnalysisInputs()
-                    .from(
-                        analyzedProject
-                            .getConfigurations()
-                            .matching(Configuration::isCanBeResolved));
-                SourceSetContainer sourceSets =
-                    analyzedProject.getExtensions().findByType(SourceSetContainer.class);
-                if (sourceSets != null) {
-                  sourceSets.forEach(sourceSet ->
-                      task.getAnalysisInputs().from(sourceSet.getOutput().getClassesDirs()));
+                Project target = extension.getProject() == null ? analyzedProject : extension.getProject();
+                Set<Configuration> configurations =
+                    extension.isSkipDepClean()
+                        ? Set.of()
+                        : analysisConfigurations(target, extension);
+                snapshots.add(DepCleanGradleAction.snapshot(target, extension, configurations));
+                if (extension.isSkipDepClean()) {
+                  continue;
                 }
-                addOutputs(task, analyzedProject, extension);
+                task.getAnalysisInputs().from(configurations);
+                SourceSetContainer sourceSets =
+                    target.getExtensions().findByType(SourceSetContainer.class);
+                if (sourceSets != null) {
+                  sourceSets.forEach(sourceSet -> {
+                    task.getAnalysisInputs().from(sourceSet.getAllJava().getSrcDirs());
+                    task.getAnalysisInputs().from(sourceSet.getResources().getSrcDirs());
+                    task.getAnalysisInputs().from(sourceSet.getOutput().getClassesDirs());
+                  });
+                }
+                addOutputs(task, target, extension);
               }
               task.getAnalysisData().set(snapshots);
             });
+  }
+
+  static Set<Configuration> analysisConfigurations(
+      Project project, DepCleanGradlePluginExtension extension) {
+    Set<Configuration> configurations = new DependencyUtils().getResolvableConfigurations(project);
+    Set<String> ignored = extension.getIgnoreConfiguration();
+    if (ignored != null) {
+      configurations.removeIf(configuration -> {
+        String name = configuration.getName();
+        return ignored.contains(name)
+            || switch (name) {
+              case "compileClasspath", "runtimeClasspath" -> ignored.contains("compile");
+              case "testCompileClasspath", "testRuntimeClasspath" -> ignored.contains("testCompile");
+              default -> false;
+            };
+      });
+    }
+    return configurations;
   }
 
   private static void addOutputs(

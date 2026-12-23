@@ -251,6 +251,41 @@ class DepCleanGradleFT extends Specification {
         extension.isFailIfUnusedInheritedTransitive()
     }
 
+    def "Ignoring #name preserves the other classpaths"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.plugins.apply("java")
+        def extension = new DepCleanGradlePluginExtension()
+        extension.ignoreConfiguration = [name]
+
+        expect:
+        DepCleanGradlePlugin.analysisConfigurations(project, extension)*.name.toSet() == remaining.toSet()
+
+        where:
+        name                   | remaining
+        "compileClasspath"     | ["runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath"]
+        "testRuntimeClasspath" | ["compileClasspath", "runtimeClasspath", "testCompileClasspath"]
+        "compile"              | ["testCompileClasspath", "testRuntimeClasspath"]
+        "testCompile"          | ["compileClasspath", "runtimeClasspath"]
+    }
+
+    def "Skipping avoids resolving dependencies and registering reports"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.plugins.apply("java")
+        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
+        project.depclean.skipDepClean = true
+        project.depclean.createResultJson = true
+
+        when:
+        def task = project.tasks.getByName("debloat")
+
+        then:
+        task.analysisInputs.files.empty
+        task.analysisOutputs.files.empty
+        project.configurations.every { it.state.name() == "UNRESOLVED" }
+    }
+
     private static BuildResult createRunner(File project, String argument) {
         List<String> arguments = [argument]
         if (Boolean.getBoolean("depclean.configurationCacheTest")) {
