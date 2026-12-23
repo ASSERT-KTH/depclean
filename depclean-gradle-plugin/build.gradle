@@ -26,7 +26,7 @@ tasks.withType(GroovyCompile).configureEach {
 }
 
 group = 'se.kth.castor'
-version = '2.4.1-SNAPSHOT'
+version = '2.4.1'
 
 repositories {
   mavenLocal()
@@ -34,7 +34,7 @@ repositories {
 }
 
 ext {
-    depcleanVersion = '2.4.1-SNAPSHOT'
+    depcleanVersion = '2.4.1'
     errorProneCoreVersion = '2.53.0'
     gsonVersion = '2.15.0'
     jspecifyVersion = '1.0.1'
