@@ -7,8 +7,13 @@ import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Multimap;
 import java.io.File;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -61,8 +66,7 @@ public class MavenDependencyGraph implements DependencyGraph {
             rootNode.getChildren().stream()
                 .map(DependencyNode::getArtifact)
                 .collect(Collectors.toSet()));
-    this.inheritedTransitiveDependencies =
-        inheritedTransitiveDependencies(inheritedDirectDependencies, new HashSet<>());
+    this.inheritedTransitiveDependencies = collectInheritedTransitives();
     this.transitiveDependencies = transitiveDependencies(allDependencies);
 
     log.debug("Direct dependencies {}", directDependencies);
@@ -145,31 +149,39 @@ public class MavenDependencyGraph implements DependencyGraph {
   }
 
   @NonNull
-  private Set<Dependency> inheritedTransitiveDependencies(
-      Set<Dependency> inheritedDirectDependencies,
-      Set<Dependency> inheritedTransitiveDependencies) {
-    if (!inheritedDirectDependencies.isEmpty()) {
-      for (Dependency inheritedDirectDependency : inheritedDirectDependencies) {
-        Set<Dependency> c = new HashSet<>(dependenciesPerDependency.get(inheritedDirectDependency));
-        for (Dependency d : c) {
-          project.getArtifacts().stream()
-              .filter(artifact ->
-                  artifact.getGroupId().equals(d.getGroupId())
-                      && artifact.getArtifactId().equals(d.getDependencyId())
-                      && artifact.getType().equals(d.getArtifactType())
-                      && d.getClassifier()
-                          .equals(artifact.hasClassifier() ? artifact.getClassifier() : ""))
-              .findFirst()
-              .ifPresent(artifact -> {
-                if (artifact.getVersion().equals(d.getVersion())) {
-                  inheritedTransitiveDependencies.add(toDepCleanDependency(artifact));
-                }
-              });
+  private Set<Dependency> collectInheritedTransitives() {
+    if (inheritedDirectDependencies.isEmpty()) {
+      return ImmutableSet.of();
+    }
+    // Maven can mediate a child's scope. Use the resolved artifact, including its file and scope.
+    Map<List<String>, Dependency> resolved = new HashMap<>();
+    for (Dependency dependency : allDependencies) {
+      resolved.putIfAbsent(artifactCoordinates(dependency), dependency);
+    }
+    Set<Dependency> result = new HashSet<>();
+    Set<Dependency> visited = new HashSet<>(inheritedDirectDependencies);
+    ArrayDeque<Dependency> pending = new ArrayDeque<>(inheritedDirectDependencies);
+    while (!pending.isEmpty()) {
+      for (Dependency child : dependenciesPerDependency.get(pending.removeFirst())) {
+        if (visited.add(child)) {
+          pending.addLast(child);
+          Dependency artifact = resolved.get(artifactCoordinates(child));
+          if (artifact != null) {
+            result.add(artifact);
+          }
         }
-        inheritedTransitiveDependencies(c, inheritedTransitiveDependencies);
       }
     }
-    return ImmutableSet.copyOf(inheritedTransitiveDependencies);
+    return ImmutableSet.copyOf(result);
+  }
+
+  private static List<String> artifactCoordinates(Dependency dependency) {
+    return Arrays.asList(
+        dependency.getGroupId(),
+        dependency.getDependencyId(),
+        dependency.getArtifactType(),
+        dependency.getClassifier(),
+        dependency.getVersion());
   }
 
   @Override
@@ -229,12 +241,14 @@ public class MavenDependencyGraph implements DependencyGraph {
             .toLowerCase(Locale.ROOT)
             .equals(interpolate(dependency.getArtifactId()).toLowerCase(Locale.ROOT))
         && dependencyCoordinate.getArtifactType().equals(interpolate(dependency.getType()))
-        && dependencyCoordinate
-            .getClassifier()
-            .equals(
-                dependency.getClassifier() == null
-                    ? ("test-jar".equals(dependency.getType()) ? "tests" : "")
-                    : interpolate(dependency.getClassifier()));
+        && dependencyCoordinate.getClassifier().equals(declaredClassifier(dependency));
+  }
+
+  private String declaredClassifier(org.apache.maven.model.Dependency dependency) {
+    if (dependency.getClassifier() != null) {
+      return interpolate(dependency.getClassifier());
+    }
+    return "test-jar".equals(interpolate(dependency.getType())) ? "tests" : "";
   }
 
   /**

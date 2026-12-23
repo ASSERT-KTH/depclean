@@ -35,16 +35,22 @@ import se.kth.depclean.report.AnalysisSnapshot.Entry;
  */
 public final class DepCleanReportRenderer extends AbstractMavenReportRenderer {
 
+  private static final String GROUP_ID = "Group ID";
+  private static final String ARTIFACT_ID = "Artifact ID";
+  private static final String VERSION = "Version";
+  private static final String SCOPE = "Scope";
+  private static final String NONE = "None.";
+  private static final String REFERENCED_BY = "referenced by ";
   private static final String[] DEPENDENCY_TABLE_HEADER = {
-    "Group ID", "Artifact ID", "Version", "Scope", "Size", "Used classes", "Notes"
+    GROUP_ID, ARTIFACT_ID, VERSION, SCOPE, "Size", "Used classes", "Notes"
   };
 
   private static final String[] TEST_ONLY_TABLE_HEADER = {
-    "Group ID", "Artifact ID", "Version", "Scope", "Size"
+    GROUP_ID, ARTIFACT_ID, VERSION, SCOPE, "Size"
   };
 
   private static final String[] AGGREGATOR_TABLE_HEADER = {
-    "Group ID", "Artifact ID", "Version", "Scope", "Category", "Used dependencies it brings"
+    GROUP_ID, ARTIFACT_ID, VERSION, SCOPE, "Category", "Used dependencies it brings"
   };
 
   /** How many class names of one kind of evidence the details of a dependency list. */
@@ -184,7 +190,7 @@ public final class DepCleanReportRenderer extends AbstractMavenReportRenderer {
   private void renderCategory(Category category) {
     startSection(category.title + " (" + category.entries.size() + ")", category.anchor);
     if (category.entries.isEmpty()) {
-      paragraph("None.");
+      paragraph(NONE);
     } else {
       startTable();
       tableHeader(DEPENDENCY_TABLE_HEADER);
@@ -226,15 +232,15 @@ public final class DepCleanReportRenderer extends AbstractMavenReportRenderer {
     List<String> summary = new ArrayList<>();
     if (!usage.getMainClasses().isEmpty()) {
       summary.add(
-          "referenced by " + count(usage.getMainClasses().size(), "main class", "main classes"));
+          REFERENCED_BY + count(usage.getMainClasses().size(), "main class", "main classes"));
     }
     if (!usage.getTestClasses().isEmpty()) {
       summary.add(
-          "referenced by " + count(usage.getTestClasses().size(), "test class", "test classes"));
+          REFERENCED_BY + count(usage.getTestClasses().size(), "test class", "test classes"));
     }
     if (!usage.getDependencies().isEmpty()) {
       summary.add(
-          "referenced by " + count(usage.getDependencies().size(), "dependency", "dependencies"));
+          REFERENCED_BY + count(usage.getDependencies().size(), "dependency", "dependencies"));
     }
     if (!usage.getServices().isEmpty()) {
       summary.add("provides " + count(usage.getServices().size(), "service", "services"));
@@ -269,7 +275,7 @@ public final class DepCleanReportRenderer extends AbstractMavenReportRenderer {
     List<Entry> entries = snapshot.getUsedOnlyByTests();
     startSection("Used only by the tests (" + entries.size() + ")", "test-only");
     if (entries.isEmpty()) {
-      paragraph("None.");
+      paragraph(NONE);
     } else {
       paragraph(
           "These dependencies are declared with a scope that ships them with the project (compile"
@@ -295,7 +301,7 @@ public final class DepCleanReportRenderer extends AbstractMavenReportRenderer {
   private void renderAggregators() {
     startSection("Aggregators (" + aggregators.size() + ")", "aggregators");
     if (aggregators.isEmpty()) {
-      paragraph("None.");
+      paragraph(NONE);
     } else {
       paragraph(
           "These declared dependencies have no classes of their own: they only bring other"
