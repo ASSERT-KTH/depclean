@@ -139,7 +139,7 @@ public final class DependencyUsageExplainer {
   private static String coordinates(Dependency dependency) {
     return dependency.getGroupId()
         + ":"
-        + dependency.getDependencyId()
+        + dependency.reportArtifactId()
         + ":"
         + dependency.getVersion();
   }

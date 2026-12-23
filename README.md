@@ -63,6 +63,8 @@ policies or generate JSON, CSV and build file proposals.
 When comparing reports, use the full node `id`. The shorter `coordinates` field and the
 filter expression omit the classifier. Two JARs from the same module can have different
 classifiers and contain different classes. A filter on the module can match both.
+In both HTML reports, ordinary JARs keep the artifact name. Other artifacts include
+the type and any classifier, for example `library:jar:tests`.
 
 Start with a report. Check libraries loaded by reflection, generated names or external
 configuration before removing a dependency. Exercise those paths with integration tests.

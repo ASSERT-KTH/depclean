@@ -103,6 +103,14 @@ public class Dependency {
     return classifier;
   }
 
+  /** Identifies a variant in a report while keeping ordinary JAR names concise. */
+  public String reportArtifactId() {
+    if ("jar".equals(artifactType) && classifier.isEmpty()) {
+      return dependencyId;
+    }
+    return dependencyId + ":" + artifactType + (classifier.isEmpty() ? "" : ":" + classifier);
+  }
+
   /** Returns a scope-qualified key for an individual artifact in the report. */
   public String artifactKey() {
     return groupId
