@@ -2,7 +2,6 @@ package se.kth.depclean;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonWriter;
 import java.io.BufferedReader;
 import java.io.File;
@@ -40,7 +39,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
 
   private final Logger logger;
   private final boolean createClassUsageCsv;
-  private final DependencyGraph graph;
+  private final GradleDependencyGraph graph;
   private final Path projectDirectory;
   private final Path buildDirectory;
   private final String projectName;
@@ -78,9 +77,8 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
             dependencyUtils.getSelfDeclaredModules(new HashSet<>(project.getConfigurations())));
   }
 
-  GradleDependencyManager(String serialized, Logger logger) {
+  GradleDependencyManager(JsonObject snapshot, Logger logger) {
     this.logger = logger;
-    JsonObject snapshot = JsonParser.parseString(serialized).getAsJsonObject();
     createClassUsageCsv = snapshot.get("createClassUsageCsv").getAsBoolean();
     projectDirectory = Path.of(snapshot.get("projectDirectory").getAsString());
     buildDirectory = Path.of(snapshot.get("buildDirectory").getAsString());
@@ -97,7 +95,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     graph = new GradleDependencyGraph(snapshot);
   }
 
-  String snapshot() {
+  JsonObject snapshot() {
     JsonObject snapshot = new JsonObject();
     snapshot.addProperty("projectDirectory", projectDirectory.toString());
     snapshot.addProperty("buildDirectory", buildDirectory.toString());
@@ -113,8 +111,8 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     JsonArray processors = new JsonArray();
     processorClasses.stream().sorted().forEach(processors::add);
     snapshot.add("processorClasses", processors);
-    ((GradleDependencyGraph) graph).writeSnapshot(snapshot);
-    return snapshot.toString();
+    graph.writeSnapshot(snapshot);
+    return snapshot;
   }
 
   @Override

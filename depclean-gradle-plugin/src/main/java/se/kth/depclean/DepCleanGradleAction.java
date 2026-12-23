@@ -28,9 +28,7 @@ public final class DepCleanGradleAction {
       snapshot.addProperty("skipDepClean", true);
       return snapshot.toString();
     }
-    snapshot =
-        JsonParser.parseString(new GradleDependencyManager(project, configurations).snapshot())
-            .getAsJsonObject();
+    snapshot = new GradleDependencyManager(project, configurations).snapshot();
     snapshot.addProperty("skipDepClean", extension.isSkipDepClean());
     snapshot.addProperty("ignoreTest", extension.isIgnoreTests());
     snapshot.addProperty("failIfUnusedDirect", extension.isFailIfUnusedDirect());
@@ -62,7 +60,7 @@ public final class DepCleanGradleAction {
     boolean createJson = snapshot.get("createResultJson").getAsBoolean();
     try {
       new DepCleanManager(
-              new GradleDependencyManager(serialized, logger),
+              new GradleDependencyManager(snapshot, logger),
               false,
               ignoreTest,
               stringSet(snapshot, "ignoreScopes"),
