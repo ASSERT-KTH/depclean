@@ -98,8 +98,15 @@ public class DepCleanReportMojo extends AbstractMavenReport {
   @SuppressWarnings({"NullAway", "java:S6813"}) // Injected by Maven into a field, not a constructor
   private DependencyGraphBuilder dependencyGraphBuilder;
 
+  // Maven Reporting 4.1 still requires the abstract name method alongside getOutputPath().
   @Override
+  @SuppressWarnings("deprecation")
   public String getOutputName() {
+    return getOutputPath();
+  }
+
+  @Override
+  public String getOutputPath() {
     return "depclean";
   }
 

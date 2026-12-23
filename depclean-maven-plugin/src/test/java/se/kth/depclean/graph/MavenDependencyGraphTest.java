@@ -115,7 +115,6 @@ class MavenDependencyGraphTest {
             createArtifact("commons-io", "commons-io", "2.11.0"),
             createArtifact(PROJECT_GROUP_ID, "sibling", "1.0.0"));
     project.setArtifacts(resolvedArtifacts);
-    project.setDependencyArtifacts(resolvedArtifacts);
     return project;
   }
 
