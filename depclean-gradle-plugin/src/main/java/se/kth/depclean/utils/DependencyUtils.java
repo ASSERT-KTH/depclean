@@ -7,7 +7,11 @@ import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.artifacts.ConfigurationContainer;
 import org.jspecify.annotations.NonNull;
 
-public class DependencyUtils {
+/** Selects resolvable classpaths and identifies declarations in a Gradle project. */
+public final class DependencyUtils {
+
+  /** Creates a stateless configuration selector. */
+  public DependencyUtils() {}
 
   /**
    * Get project's resolvable configurations only. This is the Gradle 8+ compatible way to get
