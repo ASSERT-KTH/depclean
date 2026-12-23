@@ -11,6 +11,9 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.artifact.handler.DefaultArtifactHandler;
+import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -34,6 +37,17 @@ class AnalysisInputsTest {
     write(classes.resolve("sub/Bar.class"), "bar");
     write(testClasses.resolve("FooTest.class"), "foo-test");
     classDirectories = Arrays.asList(classes, testClasses);
+  }
+
+  @Test
+  @SuppressWarnings("deprecation") // Binary clients of 2.4.1 still expect four components.
+  void legacyCoordinatesKeepTheirOriginalFormat() {
+    MavenProject project = new MavenProject();
+    project.setArtifacts(
+        Collections.singleton(
+            new DefaultArtifact(
+                "example", "lib", "1", "test", "jar", "extra", new DefaultArtifactHandler("jar"))));
+    assertThat(AnalysisInputs.resolvedCoordinates(project)).containsExactly("example:lib:1:test");
   }
 
   @Test
@@ -97,6 +111,7 @@ class AnalysisInputsTest {
   }
 
   @Test
+  @SuppressWarnings("deprecation") // Verify the directory contract published in 2.4.1.
   void ignoresTestClassesWhenTestsAreIgnored() throws IOException {
     List<Path> withoutTests = AnalysisInputs.classDirectories(classes, testClasses, true);
     assertThat(withoutTests).containsExactly(classes);

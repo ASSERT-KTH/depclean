@@ -17,6 +17,7 @@
 
 package se.kth.depclean.report;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -29,7 +30,10 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.maven.artifact.Artifact;
@@ -49,7 +53,10 @@ public final class AnalysisInputs {
    * @param testClassDirectory the compiled test class directory
    * @param ignoreTests whether the analysis skips the test classes
    * @return the directories to fingerprint
+   * @deprecated For report reuse, use {@link #fingerprint(MavenProject, MavenDependencyManager,
+   *     boolean)} to include all input roots.
    */
+  @Deprecated
   public static List<Path> classDirectories(
       Path classDirectory, Path testClassDirectory, boolean ignoreTests) {
     List<Path> directories = new ArrayList<>();
@@ -69,38 +76,42 @@ public final class AnalysisInputs {
    *
    * @param project the Maven project whose resolved dependencies to describe
    * @return one coordinate per resolved dependency, in no particular order
+   * @deprecated These coordinates omit classifiers and contents. Use {@link
+   *     #fingerprint(MavenProject, MavenDependencyManager, boolean)} for report reuse.
    */
-  @SuppressWarnings("java:S6204") // Stream.toList() is Java 16+, the plugin targets Java 8
+  @Deprecated
   public static List<String> resolvedCoordinates(MavenProject project) {
-    return project.getArtifacts().stream()
-        .map(artifact ->
-            artifact.getGroupId()
-                + ":"
-                + artifact.getArtifactId()
-                + ":"
-                + artifact.getVersion()
-                + ":"
-                + artifact.getScope())
-        .collect(Collectors.toList());
+    List<String> coordinates = new ArrayList<>();
+    for (Artifact artifact : project.getArtifacts()) {
+      coordinates.add(
+          String.join(
+              ":",
+              artifact.getGroupId(),
+              artifact.getArtifactId(),
+              artifact.getVersion(),
+              artifact.getScope()));
+    }
+    return coordinates;
   }
 
   /** Fingerprints source imports, resources, processors, class roots and resolved artifacts. */
   public static String fingerprint(
       MavenProject project, MavenDependencyManager manager, boolean ignoreTests)
       throws IOException {
-    List<Path> directories = new ArrayList<>(manager.getOutputDirectories());
+    // A generated root can also be registered as a resource directory.
+    Set<Path> directories = new LinkedHashSet<>(manager.getOutputDirectories());
     directories.addAll(manager.getSourceDirectories());
-    directories.addAll(new java.util.TreeSet<>(manager.getResourcesDirectories()));
+    directories.addAll(new TreeSet<>(manager.getResourcesDirectories()));
     if (!ignoreTests) {
       directories.addAll(manager.getTestOutputDirectories());
       directories.addAll(manager.getTestDirectories());
-      directories.addAll(new java.util.TreeSet<>(manager.getTestResourcesDirectories()));
+      directories.addAll(new TreeSet<>(manager.getTestResourcesDirectories()));
     }
     List<String> inputs = new ArrayList<>(manager.collectUsedClassesFromProcessors());
     List<Path> reactorOutputs = new ArrayList<>();
     for (Artifact artifact : project.getArtifacts()) {
       String id = artifact.getId() + ":" + artifact.getScope();
-      java.io.File file = artifact.getFile();
+      File file = artifact.getFile();
       if (file != null && file.isFile()) {
         MessageDigest content = sha256();
         updateFile(content, file.toPath());
