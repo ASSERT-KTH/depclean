@@ -55,10 +55,12 @@ public class MavenDependencyGraph implements DependencyGraph {
     this.allDependencies = getAllDependencies(project);
     // The model gets only the direct dependencies (not the inherited ones)
     this.directDependencies = getDirectDependencies(model);
-    // The project gets all the direct dependencies (with the inherited ones)
-    // noinspection deprecation
+    // The resolved root includes dependencies contributed by the parent POM.
     this.inheritedDirectDependencies =
-        inheritedDirectDependencies(project.getDependencyArtifacts());
+        inheritedDirectDependencies(
+            rootNode.getChildren().stream()
+                .map(DependencyNode::getArtifact)
+                .collect(Collectors.toSet()));
     this.inheritedTransitiveDependencies =
         inheritedTransitiveDependencies(inheritedDirectDependencies, new HashSet<>());
     this.transitiveDependencies = transitiveDependencies(allDependencies);
