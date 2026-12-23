@@ -51,6 +51,18 @@ For a visual overview of how DepClean works and what it can do for your project,
 | Analyze after compilation | `mvn test-compile depclean:depclean` | `./gradlew testClasses debloat` |
 | HTML report | [Maven Site](#maven-site-report) | `./gradlew depcleanReport` |
 | JSON and CSV directory | `target/` | `build/` |
+| Proposed changes | `createPomDebloated` writes a complete POM | `createBuildDebloated` writes a Groovy dependency block |
+| Project selection | Maven reactor options such as `-pl` | Qualified tasks such as `:app:debloat` |
+| Test scope in reports | `test` | `testCompile` |
+| Inherited dependencies | Dependencies contributed by parent POMs | First-level dependencies absent from declarable configurations |
+
+Both plugins share the [analysis options](#optional-parameters). The read-only HTML reports
+apply analysis filters and JVM isolation. Run the analysis goal or task to enforce failure
+policies or generate JSON, CSV and build file proposals.
+
+When comparing reports, use the full node `id`. The shorter `coordinates` field and the
+filter expression omit the classifier. Two JARs from the same module can have different
+classifiers and contain different classes. A filter on the module can match both.
 
 Start with a report. Check libraries loaded by reflection, generated names or external
 configuration before removing a dependency. Exercise those paths with integration tests.

@@ -49,6 +49,18 @@ depclean {
 
 The root task includes subprojects that apply the plugin. Run a qualified task such as `./gradlew :app:debloat` for one subproject. Gradle tracks sources, resources, compiled classes, resolved classpaths and analysis settings for up-to-date checks.
 
+## Reviewing a proposed dependency block
+
+The generated file uses Groovy syntax. In a temporary checkout, replace the existing dependency
+declarations with the proposal and run `./gradlew clean check`. Translate the block when using
+Kotlin DSL. A classifier such as `group:library:1.0:extra` identifies a separate artifact.
+Review variant attributes, platforms and capabilities manually. A dependency block cannot
+reconstruct every rule in a build script.
+
+If a selected classpath cannot be resolved, the task fails and names the configuration.
+Fix repository access or the declaration first. Use `ignoreConfiguration` only when the
+classpath should be excluded from the analysis.
+
 ## Configuration
 
 All switches default to `false` and filters to empty sets. See the [shared Maven and Gradle options](../README.md#optional-parameters) for details.
@@ -58,7 +70,7 @@ All switches default to `false` and filters to empty sets. See the [shared Maven
 | `skipDepClean`, `forkJvm` | Skip analysis or isolate it in a child JVM per project. |
 | `ignoreDependencies`, `ignoreScopes`, `ignoreTests` | Apply coordinate patterns, ignore selected scopes or omit test usage. |
 | `createResultJson`, `includeTypeLists`, `createCallGraphCsv` | Enable JSON, add class lists or emit the call graph alongside JSON. |
-| `createBuildDebloated` | Write `debloated-dependencies.gradle` in the project directory. Review the suggested `implementation` and `testImplementation` declarations and exclusions before applying them. Custom configurations and version catalogs need manual review. |
+| `createBuildDebloated` | Write `debloated-dependencies.gradle` in the project directory. The proposal preserves declared configurations for known modules and uses `implementation` or `testImplementation` for promoted dependencies. Review exclusions, custom configurations and version catalogs before applying it. |
 | `failIfUnusedDirect`, `failIfUnusedTransitive` | Fail on unused direct or transitive dependencies. |
 | `failIfUnusedInheritedDirect`, `failIfUnusedInheritedTransitive` | Apply separate checks to inherited dependencies. A first-level module absent from declarable configurations counts as inherited. Gradle cannot distinguish a convention plugin's declarations from handwritten ones in the same configuration. |
 | `ignoreConfiguration` | Exclude exact classpaths before resolution. The aliases `compile` and `testCompile` exclude both compile and runtime classpaths for the main or test source set. A dependency on another active classpath remains visible. |
