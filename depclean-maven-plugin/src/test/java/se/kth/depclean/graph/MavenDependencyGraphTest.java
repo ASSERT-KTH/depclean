@@ -135,6 +135,29 @@ class MavenDependencyGraphTest {
   private DependencyNode rootNode(MavenProject project) {
     Artifact rootArtifact =
         createArtifact(project.getGroupId(), project.getArtifactId(), project.getVersion());
+    return node(rootArtifact, List.of());
+  }
+
+  @Test
+  void resolvesSharedInheritedChildrenOnceWithTheirMediatedScope() {
+    MavenProject project = createProject();
+    Artifact parent = createArtifact("g", "parent", "1");
+    Artifact other = createArtifact("g", "other", "1");
+    Artifact shared = createArtifact("g", "shared", "1");
+    shared.setScope("runtime");
+    project.setArtifacts(Set.of(parent, other, shared));
+    DependencyNode child = node(createArtifact("g", "shared", "1"), List.of());
+    DependencyNode root =
+        node(
+            rootNode(project).getArtifact(),
+            List.of(node(parent, List.of(child)), node(other, List.of(child))));
+    MavenDependencyGraph graph = new MavenDependencyGraph(project, new Model(), root);
+    assertThat(graph.inheritedTransitiveDependencies())
+        .extracting(Dependency::getDependencyId, Dependency::getScope)
+        .containsExactly(org.assertj.core.groups.Tuple.tuple("shared", "runtime"));
+  }
+
+  private DependencyNode node(Artifact rootArtifact, List<DependencyNode> children) {
     return new DependencyNode() {
       @Override
       public Artifact getArtifact() {
@@ -143,7 +166,7 @@ class MavenDependencyGraphTest {
 
       @Override
       public List<DependencyNode> getChildren() {
-        return List.of();
+        return children;
       }
 
       @Override
