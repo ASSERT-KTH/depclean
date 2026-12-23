@@ -53,7 +53,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
   private final Set<Path> testResourcesDirectories;
   private final Set<String> processorClasses;
 
-  GradleDependencyManager(Project project, Set<String> ignoredConfigurations) {
+  GradleDependencyManager(Project project, Set<Configuration> configurations) {
     this.logger = project.getLogger();
     this.projectDirectory = project.getProjectDir().toPath();
     this.buildDirectory = project.getLayout().getBuildDirectory().get().getAsFile().toPath();
@@ -69,18 +69,6 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     this.testResourcesDirectories = resourcesDirectories(sourceSets, true);
     this.processorClasses = processorClasses(project);
     DependencyUtils dependencyUtils = new DependencyUtils();
-    Set<Configuration> resolvable = dependencyUtils.getResolvableConfigurations(project);
-    Set<Configuration> configurations = new HashSet<>();
-    for (Configuration configuration : resolvable) {
-      String normalized = normalizeConfiguration(configuration.getName());
-      boolean ignored =
-          ignoredConfigurations.stream()
-              .map(GradleDependencyManager::normalizeConfiguration)
-              .anyMatch(normalized::equals);
-      if (!ignored) {
-        configurations.add(configuration);
-      }
-    }
     this.graph =
         new GradleDependencyGraph(
             project,
@@ -550,16 +538,5 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     Set<String> result = new HashSet<>();
     values.forEach(value -> result.add(value.getAsString()));
     return result;
-  }
-
-  private static String normalizeConfiguration(String configuration) {
-    if (configuration.equals("runtimeClasspath") || configuration.equals("compileClasspath")) {
-      return "compile";
-    }
-    if (configuration.equals("testCompileClasspath")
-        || configuration.equals("testRuntimeClasspath")) {
-      return "testCompile";
-    }
-    return configuration;
   }
 }

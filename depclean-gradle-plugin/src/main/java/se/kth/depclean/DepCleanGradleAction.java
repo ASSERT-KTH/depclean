@@ -4,10 +4,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.Collections;
 import java.util.Set;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
+import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.artifacts.ResolvedArtifact;
 import org.gradle.api.logging.Logger;
 import org.jspecify.annotations.NonNull;
@@ -27,20 +27,17 @@ public final class DepCleanGradleAction {
   /**
    * Captures a project before task execution so the task action needs no live Project reference.
    */
-  static String snapshot(Project project) {
-    DepCleanGradlePluginExtension extension =
-        project.getExtensions().getByType(DepCleanGradlePluginExtension.class);
-    if (extension.getProject() != null) {
-      project = extension.getProject();
+  static String snapshot(
+      Project project, DepCleanGradlePluginExtension extension, Set<Configuration> configurations) {
+    JsonObject snapshot;
+    if (extension.isSkipDepClean()) {
+      snapshot = new JsonObject();
+      snapshot.addProperty("projectName", project.getName());
+      snapshot.addProperty("skipDepClean", true);
+      return snapshot.toString();
     }
-    JsonObject snapshot =
-        JsonParser.parseString(
-                new GradleDependencyManager(
-                        project,
-                        extension.getIgnoreConfiguration() == null
-                            ? Collections.emptySet()
-                            : extension.getIgnoreConfiguration())
-                    .snapshot())
+    snapshot =
+        JsonParser.parseString(new GradleDependencyManager(project, configurations).snapshot())
             .getAsJsonObject();
     snapshot.addProperty("skipDepClean", extension.isSkipDepClean());
     snapshot.addProperty("ignoreTest", extension.isIgnoreTests());
