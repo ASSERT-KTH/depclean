@@ -3,6 +3,7 @@ package se.kth.depclean.graph;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import java.io.File;
 import java.util.List;
 import java.util.Set;
 import org.apache.maven.artifact.Artifact;
@@ -136,6 +137,23 @@ class MavenDependencyGraphTest {
     Artifact rootArtifact =
         createArtifact(project.getGroupId(), project.getArtifactId(), project.getVersion());
     return node(rootArtifact, List.of());
+  }
+
+  @Test
+  void inheritedRootUsesTheResolvedJarWhenTheGraphNodeHasNoFile() {
+    MavenProject project = createProject();
+    Artifact resolved = createArtifact("g", "inherited", "1");
+    File jar = new File("inherited.jar");
+    resolved.setFile(jar);
+    project.setArtifacts(Set.of(resolved));
+    DependencyNode child = node(createArtifact("g", "inherited", "1"), List.of());
+    DependencyNode root = node(rootNode(project).getArtifact(), List.of(child));
+
+    MavenDependencyGraph graph = new MavenDependencyGraph(project, new Model(), root);
+
+    assertThat(graph.inheritedDirectDependencies())
+        .extracting(Dependency::getFile)
+        .containsExactly(jar);
   }
 
   @Test
