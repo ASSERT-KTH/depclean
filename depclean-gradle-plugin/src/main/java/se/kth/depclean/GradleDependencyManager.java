@@ -289,7 +289,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
                     ? configuration
                     : "'" + quote(configuration) + "'")
             .append("('")
-            .append(quote(coordinate(dependency)))
+            .append(quote(notation(dependency)))
             .append("')");
         if (!dependency.getExclusions().isEmpty()) {
           text.append(" {\n");
@@ -398,7 +398,9 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         .name("version")
         .value(root.getVersion())
         .name("packaging")
-        .value("jar")
+        .value(root.getArtifactType())
+        .name("classifier")
+        .value(root.getClassifier().isEmpty() ? null : root.getClassifier())
         .name("size")
         .value(root.getSize())
         .name("type")
@@ -436,7 +438,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
       Set<Dependency> visited)
       throws IOException {
     String coordinates = coordinate(dependency);
-    DependencyAnalysisInfo info = analysis.getDependencyInfo(coordinates);
+    DependencyAnalysisInfo info = analysis.getDependencyInfo(dependency.artifactKey());
     if (info == null || !visited.add(dependency)) {
       return;
     }
@@ -454,7 +456,9 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         .name("scope")
         .value(dependency.getScope())
         .name("packaging")
-        .value("jar")
+        .value(dependency.getArtifactType())
+        .name("classifier")
+        .value(dependency.getClassifier().isEmpty() ? null : dependency.getClassifier())
         .name("size")
         .value(info.size())
         .name("type")
@@ -475,15 +479,16 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     visited.remove(dependency);
   }
 
-  /** Maven-style JAR identifier, including the scope for dependency nodes. */
   private static String canonical(Dependency dependency) {
-    String scope = dependency.getScope();
-    return dependency.getGroupId()
-        + ":"
-        + dependency.getDependencyId()
-        + ":jar:"
-        + dependency.getVersion()
-        + (scope == null || scope.isEmpty() ? "" : ":" + scope);
+    return dependency.getScope() == null
+        ? dependency.getGroupId()
+            + ":"
+            + dependency.getDependencyId()
+            + ":"
+            + dependency.getArtifactType()
+            + ":"
+            + dependency.getVersion()
+        : dependency.artifactKey();
   }
 
   private static String quote(String value) {
@@ -492,6 +497,12 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         .replace("'", "\\'")
         .replace("\n", "\\n")
         .replace("\r", "\\r");
+  }
+
+  private static String notation(Dependency dependency) {
+    return coordinate(dependency)
+        + (dependency.getClassifier().isEmpty() ? "" : ":" + dependency.getClassifier())
+        + ("jar".equals(dependency.getArtifactType()) ? "" : "@" + dependency.getArtifactType());
   }
 
   static String coordinate(Dependency dependency) {

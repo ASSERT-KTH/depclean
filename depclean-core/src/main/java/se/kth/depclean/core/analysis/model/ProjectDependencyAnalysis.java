@@ -184,7 +184,8 @@ public final class ProjectDependencyAnalysis {
               + ":"
               + dependency.getVersion();
       dependenciesByCoordinate.putIfAbsent(gav, dependency);
-      dependenciesByCoordinate.put(dependency.toString(), dependency);
+      dependenciesByCoordinate.putIfAbsent(dependency.toString(), dependency);
+      dependenciesByCoordinate.put(dependency.artifactKey(), dependency);
     }
     this.dependencyGraph = dependencyGraph;
   }

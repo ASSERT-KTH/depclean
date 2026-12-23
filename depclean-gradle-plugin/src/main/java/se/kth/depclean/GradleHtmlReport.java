@@ -78,7 +78,7 @@ final class GradleHtmlReport {
           .append("</td><td>")
           .append(dependency.getSize())
           .append("</td><td>");
-      var info = analysis.getDependencyInfo(dependency.toString());
+      var info = analysis.getDependencyInfo(dependency.artifactKey());
       if (info == null) {
         html.append("—</td><td>—</td></tr>");
         continue;

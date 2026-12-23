@@ -19,6 +19,8 @@ public class Dependency {
   @Nullable private final String scope;
   @Nullable private final File file;
   @NonNull private final Long size;
+  private final String artifactType;
+  private final String classifier;
   private final int coordinateHash;
 
   private final Supplier<Iterable<ClassName>> relatedClasses;
@@ -38,6 +40,20 @@ public class Dependency {
       @NonNull String version,
       @Nullable String scope,
       @Nullable File file) {
+    this(groupId, dependencyId, version, scope, file, "jar", null);
+  }
+
+  /** Creates a resolved artifact, preserving its packaging and optional classifier. */
+  public Dependency(
+      String groupId,
+      String dependencyId,
+      String version,
+      @Nullable String scope,
+      @Nullable File file,
+      String artifactType,
+      @Nullable String classifier) {
+    this.artifactType = artifactType;
+    this.classifier = classifier == null ? "" : classifier;
     this.groupId = groupId;
     this.dependencyId = dependencyId;
     this.version = version;
@@ -72,7 +88,33 @@ public class Dependency {
         dependency.getDependencyId(),
         dependency.getVersion(),
         dependency.getScope(),
-        dependency.getFile());
+        dependency.getFile(),
+        dependency.getArtifactType(),
+        dependency.getClassifier());
+  }
+
+  @NonNull
+  public String getArtifactType() {
+    return artifactType;
+  }
+
+  /** Returns the empty string for the primary artifact. */
+  public String getClassifier() {
+    return classifier;
+  }
+
+  /** Returns a scope-qualified key for an individual artifact in the report. */
+  public String artifactKey() {
+    return groupId
+        + ":"
+        + dependencyId
+        + ":"
+        + artifactType
+        + (classifier.isEmpty() ? "" : ":" + classifier)
+        + ":"
+        + version
+        + ":"
+        + scope;
   }
 
   @NonNull
@@ -154,6 +196,8 @@ public class Dependency {
         && Objects.equals(groupId, that.groupId)
         && Objects.equals(dependencyId, that.dependencyId)
         && Objects.equals(version, that.version)
+        && artifactType.equals(that.artifactType)
+        && classifier.equals(that.classifier)
         && Objects.equals(scope, that.scope);
   }
 

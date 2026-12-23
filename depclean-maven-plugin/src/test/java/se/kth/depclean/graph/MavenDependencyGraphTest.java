@@ -86,6 +86,25 @@ class MavenDependencyGraphTest {
         .containsExactly(org.assertj.core.groups.Tuple.tuple("commons-io", "commons-io"));
   }
 
+  @Test
+  void separatesPrimaryAndClassifiedArtifacts() {
+    MavenProject project = createProject();
+    Artifact primary = createArtifact("example", "lib", "1");
+    Artifact extra =
+        new DefaultArtifact(
+            "example", "lib", "1", "compile", "jar", "extra", new DefaultArtifactHandler("jar"));
+    project.setArtifacts(Set.of(primary, extra));
+    Model model = new Model();
+    var declared = createModelDependency("example", "lib", "1");
+    declared.setClassifier("extra");
+    model.addDependency(declared);
+    var graph = new MavenDependencyGraph(project, model, rootNode(project));
+    assertThat(graph.allDependencies()).hasSize(2);
+    assertThat(graph.directDependencies())
+        .extracting(Dependency::getClassifier)
+        .containsExactly("extra");
+  }
+
   private MavenProject createProject() {
     MavenProject project = new MavenProject();
     project.setGroupId(PROJECT_GROUP_ID);
