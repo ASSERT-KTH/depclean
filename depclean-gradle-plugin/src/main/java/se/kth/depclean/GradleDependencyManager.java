@@ -53,6 +53,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
   private final Set<Path> resourcesDirectories;
   private final Set<Path> testResourcesDirectories;
   private final Set<String> processorClasses;
+  private final java.util.Map<String, Set<String>> declarations = new java.util.TreeMap<>();
 
   GradleDependencyManager(Project project, Set<Configuration> configurations) {
     this.logger = project.getLogger();
@@ -70,6 +71,20 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     this.resourcesDirectories = resourcesDirectories(sourceSets, false);
     this.testResourcesDirectories = resourcesDirectories(sourceSets, true);
     this.processorClasses = processorClasses(project);
+    for (Configuration classpath : configurations) {
+      for (Configuration source : classpath.getHierarchy()) {
+        if (!source.isCanBeDeclared()) continue;
+        for (var dependency : source.getDependencies()) {
+          if (dependency.getGroup() != null) {
+            declarations
+                .computeIfAbsent(
+                    dependency.getGroup() + ":" + dependency.getName(),
+                    ignored -> new java.util.TreeSet<>())
+                .add(source.getName());
+          }
+        }
+      }
+    }
     DependencyUtils dependencyUtils = new DependencyUtils();
     this.graph =
         new GradleDependencyGraph(
@@ -93,6 +108,13 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     resourcesDirectories = readPaths(snapshot.getAsJsonArray("resourcesDirectories"));
     testResourcesDirectories = readPaths(snapshot.getAsJsonArray("testResourcesDirectories"));
     processorClasses = readStrings(snapshot.getAsJsonArray("processorClasses"));
+    snapshot
+        .getAsJsonObject("declarations")
+        .entrySet()
+        .forEach(entry ->
+            declarations.put(
+                entry.getKey(),
+                new java.util.TreeSet<>(readStrings(entry.getValue().getAsJsonArray()))));
     graph = new GradleDependencyGraph(snapshot);
   }
 
@@ -112,6 +134,13 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     JsonArray processors = new JsonArray();
     processorClasses.stream().sorted().forEach(processors::add);
     snapshot.add("processorClasses", processors);
+    JsonObject declared = new JsonObject();
+    declarations.forEach((module, names) -> {
+      JsonArray values = new JsonArray();
+      names.forEach(values::add);
+      declared.add(module, values);
+    });
+    snapshot.add("declarations", declared);
     graph.writeSnapshot(snapshot);
     return snapshot;
   }
@@ -235,42 +264,50 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
   public Debloater getDebloater(ProjectDependencyAnalysis analysis) {
     return () -> {
       File output = projectDirectory.resolve("debloated-dependencies.gradle").toFile();
-      Files.writeString(output.toPath(), dependenciesBlock(analysis.getUsedDependencies()));
+      Files.writeString(
+          output.toPath(), dependenciesBlock(analysis.getUsedDependencies(), declarations));
       logger.lifecycle("debloated-dependencies.gradle file created in: " + output);
     };
   }
 
-  static String dependenciesBlock(Set<DebloatedDependency> dependencies) {
+  static String dependenciesBlock(
+      Set<DebloatedDependency> dependencies, java.util.Map<String, Set<String>> declarations) {
     StringBuilder text = new StringBuilder("dependencies {\n");
     for (DebloatedDependency dependency :
         dependencies.stream()
             .sorted(java.util.Comparator.comparing(Dependency::toString))
             .toList()) {
-      String configuration =
+      String fallback =
           dependency.getScope() != null
                   && dependency.getScope().toLowerCase(java.util.Locale.ROOT).contains("test")
               ? "testImplementation"
               : "implementation";
-      text.append("    ")
-          .append(configuration)
-          .append("('")
-          .append(quote(coordinate(dependency)))
-          .append("')");
-      if (!dependency.getExclusions().isEmpty()) {
-        text.append(" {\n");
-        for (Dependency excluded :
-            dependency.getExclusions().stream()
-                .sorted(java.util.Comparator.comparing(Dependency::toString))
-                .toList()) {
-          text.append("        exclude group: '")
-              .append(quote(excluded.getGroupId()))
-              .append("', module: '")
-              .append(quote(excluded.getDependencyId()))
-              .append("'\n");
+      String module = dependency.getGroupId() + ":" + dependency.getDependencyId();
+      for (String configuration : declarations.getOrDefault(module, Set.of(fallback))) {
+        text.append("    ")
+            .append(
+                configuration.matches("[a-zA-Z][a-zA-Z0-9_]*")
+                    ? configuration
+                    : "'" + quote(configuration) + "'")
+            .append("('")
+            .append(quote(coordinate(dependency)))
+            .append("')");
+        if (!dependency.getExclusions().isEmpty()) {
+          text.append(" {\n");
+          for (Dependency excluded :
+              dependency.getExclusions().stream()
+                  .sorted(java.util.Comparator.comparing(Dependency::toString))
+                  .toList()) {
+            text.append("        exclude group: '")
+                .append(quote(excluded.getGroupId()))
+                .append("', module: '")
+                .append(quote(excluded.getDependencyId()))
+                .append("'\n");
+          }
+          text.append("    }");
         }
-        text.append("    }");
+        text.append('\n');
       }
-      text.append('\n');
     }
     text.append("}\n");
     return text.toString();

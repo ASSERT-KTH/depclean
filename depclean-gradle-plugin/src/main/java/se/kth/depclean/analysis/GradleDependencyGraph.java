@@ -95,10 +95,7 @@ public final class GradleDependencyGraph implements DependencyGraph {
     for (Configuration configuration : orderedConfigurations) {
       try {
         Set<ResolvedDependency> roots =
-            configuration
-                .getResolvedConfiguration()
-                .getLenientConfiguration()
-                .getFirstLevelModuleDependencies();
+            configuration.getResolvedConfiguration().getFirstLevelModuleDependencies();
         for (ResolvedDependency root : roots) {
           boolean declared =
               selfDeclaredModules.contains(root.getModuleGroup() + ":" + root.getModuleName());
@@ -116,9 +113,13 @@ public final class GradleDependencyGraph implements DependencyGraph {
                 new HashSet<>());
           }
         }
-      } catch (RuntimeException ignored) {
-        // Gradle configurations can contain unresolved optional variants; other configurations
-        // still provide the dependency graph.
+      } catch (org.gradle.api.artifacts.ResolveException e) {
+        throw new org.gradle.api.GradleException(
+            "DepClean could not resolve "
+                + project.getPath()
+                + " configuration "
+                + configuration.getName(),
+            e);
       }
     }
     all.addAll(direct);
