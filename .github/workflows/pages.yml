@@ -7,7 +7,7 @@ on:
       - README.md
       - depclean-gradle-plugin/README.md
       - .img/**
-      - docs/**
+      - .github/pages-config.yml
       - .github/workflows/pages.yml
   workflow_dispatch:
 permissions:
@@ -32,7 +32,7 @@ jobs:
           BLOB_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}
         run: |
           mkdir -p _pages
-          cp docs/_config.yml _pages/
+          cp .github/pages-config.yml _pages/_config.yml
           # Pages does not serve dot-directories, so .img/ ships as img/
           cp -r .img _pages/img
           { printf -- '---\nlayout: default\n---\n\n'; cat README.md; } > _pages/index.md
