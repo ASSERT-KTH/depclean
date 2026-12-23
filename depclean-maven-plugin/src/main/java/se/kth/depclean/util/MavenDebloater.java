@@ -18,6 +18,7 @@ import org.apache.maven.model.Exclusion;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.io.xpp3.MavenXpp3Writer;
 import org.apache.maven.project.MavenProject;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import se.kth.depclean.core.AbstractDebloater;
@@ -212,6 +213,7 @@ public class MavenDebloater extends AbstractDebloater<Dependency> {
    * @param artifact the resolved artifact
    * @return the managed dependency, or null
    */
+  @Nullable
   private Dependency managedAt(Artifact artifact) {
     final DependencyManagement management = project.getDependencyManagement();
     if (management == null) {

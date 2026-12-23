@@ -49,7 +49,7 @@ public class DepCleanReportMojoIT {
         .contains("DepClean");
 
     // The report never touches the project or writes the depclean:depclean artifacts
-    Path project = targetDirectory(result).getParent();
+    Path project = java.util.Objects.requireNonNull(targetDirectory(result).getParent());
     assertThat(project.resolve("pom-debloated.xml")).doesNotExist();
     assertThat(targetDirectory(result).resolve("depclean-results.json")).doesNotExist();
     assertThat(targetDirectory(result).resolve("depclean-analysis.json")).exists();

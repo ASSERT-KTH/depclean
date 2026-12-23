@@ -168,6 +168,6 @@ class DepCleanReportRendererTest {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     Sink sink = new Xhtml5SinkFactory().createSink(out, StandardCharsets.UTF_8.name());
     new DepCleanReportRenderer(sink, snapshot, projectName, reused).render();
-    return out.toString(StandardCharsets.UTF_8.name());
+    return out.toString(StandardCharsets.UTF_8);
   }
 }

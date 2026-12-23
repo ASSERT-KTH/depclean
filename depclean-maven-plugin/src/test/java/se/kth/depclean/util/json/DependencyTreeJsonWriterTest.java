@@ -243,7 +243,10 @@ class DependencyTreeJsonWriterTest {
   }
 
   private static Artifact artifact(
-      String groupId, String artifactId, String version, String scope) {
+      String groupId,
+      String artifactId,
+      String version,
+      @org.jspecify.annotations.Nullable String scope) {
     return new DefaultArtifact(
         groupId, artifactId, version, scope, "jar", null, new DefaultArtifactHandler("jar"));
   }
