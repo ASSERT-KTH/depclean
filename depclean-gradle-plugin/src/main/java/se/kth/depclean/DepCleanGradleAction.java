@@ -8,6 +8,7 @@ import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.logging.Logger;
+import se.kth.depclean.core.AnalysisOptions;
 import se.kth.depclean.core.DepCleanManager;
 import se.kth.depclean.core.analysis.AnalysisFailureException;
 
@@ -69,19 +70,22 @@ public final class DepCleanGradleAction {
       var analysis =
           new DepCleanManager(
                   manager,
-                  false,
-                  ignoreTest,
-                  stringSet(snapshot, "ignoreScopes"),
-                  stringSet(snapshot, "ignoreDependency"),
-                  failDirect,
-                  failTransitive,
-                  snapshot.get("failIfUnusedInheritedDirect").getAsBoolean(),
-                  snapshot.get("failIfUnusedInheritedTransitive").getAsBoolean(),
-                  createDebloated,
-                  createJson,
-                  snapshot.get("createCallGraphCsv").getAsBoolean(),
-                  snapshot.get("includeTypeLists").getAsBoolean(),
-                  snapshot.get("forkJvm").getAsBoolean())
+                  AnalysisOptions.builder()
+                      .ignoreTests(ignoreTest)
+                      .ignoreScopes(stringSet(snapshot, "ignoreScopes"))
+                      .ignoreDependencies(stringSet(snapshot, "ignoreDependency"))
+                      .failIfUnusedDirect(failDirect)
+                      .failIfUnusedTransitive(failTransitive)
+                      .failIfUnusedInheritedDirect(
+                          snapshot.get("failIfUnusedInheritedDirect").getAsBoolean())
+                      .failIfUnusedInheritedTransitive(
+                          snapshot.get("failIfUnusedInheritedTransitive").getAsBoolean())
+                      .createPomDebloated(createDebloated)
+                      .createResultJson(createJson)
+                      .createCallGraphCsv(snapshot.get("createCallGraphCsv").getAsBoolean())
+                      .includeTypeLists(snapshot.get("includeTypeLists").getAsBoolean())
+                      .forkJvm(snapshot.get("forkJvm").getAsBoolean())
+                      .build())
               .execute();
       if (analysis != null && snapshot.get("report").getAsBoolean()) {
         GradleHtmlReport.write(
