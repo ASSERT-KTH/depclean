@@ -19,6 +19,8 @@ cd depclean
 
 This is close to what CI runs (`./mvnw clean verify`) and executes unit tests, integration tests, and Checkstyle.
 
+Pull requests run the main build on Linux and Windows. [macOS verification](https://github.com/ASSERT-KTH/depclean/actions/workflows/macos.yml) runs independently on pushes to `master`. To check another branch, select **Run workflow** and choose the branch in GitHub Actions.
+
 ### Checking core compatibility
 
 CI compares the core API during artifact packaging. Run `./mvnw -ntp -Pcheck-api -pl depclean-core -am verify` to compare the core JAR with
