@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.model.Dependency;
@@ -150,17 +149,15 @@ public class MavenDebloater extends AbstractDebloater<Dependency> {
   }
 
   private boolean matches(Artifact artifact, se.kth.depclean.core.model.Dependency coordinate) {
-    return coordinate
-        .toString()
-        .toLowerCase(Locale.ROOT)
-        .contains(
-            (artifact.getGroupId() + ":" + artifact.getArtifactId() + ":" + artifact.getVersion())
-                .toLowerCase(Locale.ROOT));
+    return coordinate.getGroupId().equals(artifact.getGroupId())
+        && coordinate.getDependencyId().equals(artifact.getArtifactId())
+        && coordinate.getVersion().equals(artifact.getVersion())
+        && Objects.equals(coordinate.getScope(), artifact.getScope())
+        && Objects.equals(coordinate.getFile(), artifact.getFile());
   }
 
   private boolean matches(Dependency dep, Dependency initialDependency) {
-    return initialDependency.getGroupId().equals(dep.getGroupId())
-        && initialDependency.getArtifactId().equals(dep.getArtifactId());
+    return initialDependency.getManagementKey().equals(dep.getManagementKey());
   }
 
   /**
@@ -222,6 +219,8 @@ public class MavenDebloater extends AbstractDebloater<Dependency> {
     for (Dependency managed : management.getDependencies()) {
       if (managed.getGroupId().equals(artifact.getGroupId())
           && managed.getArtifactId().equals(artifact.getArtifactId())
+          && Objects.equals(managed.getType(), artifact.getType())
+          && Objects.equals(managed.getClassifier(), artifact.getClassifier())
           && Objects.equals(managed.getVersion(), artifact.getVersion())) {
         return managed;
       }
