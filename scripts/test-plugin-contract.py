@@ -151,6 +151,105 @@ depclean {{
             self.assertIn("lib.Extra", html, name)
         self.assertIn("contract:dual:1:extra", self.compile_generated())
 
+    def create_maven_reactor(self):
+        pom = self.project / "pom.xml"
+        tree = ET.parse(pom)
+        deps = tree.find("{*}dependencies")
+        by_name = {dep.findtext("{*}artifactId"): dep for dep in deps}
+        io = by_name["commons-io"]
+        lang = by_name["commons-lang3"]
+        deps.remove(io)
+        # Keep inherited versions and the compiler configuration from the smoke fixture.
+        project = tree.getroot()
+        project.find("{*}packaging").text = "pom"
+        modules = ET.SubElement(project, "modules")
+        ET.register_namespace("", "http://maven.apache.org/POM/4.0.0")
+        for module in ("app", "library"):
+            ET.SubElement(modules, "module").text = module
+            module_dir = self.project / module
+            module_dir.mkdir()
+            child = ET.fromstring(f"""<project>
+              <modelVersion>4.0.0</modelVersion>
+              <parent><groupId>se.kth.depclean.smoke</groupId><artifactId>java8-smoke</artifactId>
+                <version>1.0.0</version></parent>
+              <artifactId>{module}</artifactId>
+            </project>""")
+            if module == "app":
+                ET.SubElement(child, "dependencies").append(io)
+                (self.project / "src").rename(module_dir / "src")
+            else:
+                source = module_dir / "src/main/java/lib/Names.java"
+                source.parent.mkdir(parents=True)
+                source.write_text("package lib; public class Names { "
+                                  "org.apache.commons.lang3.StringUtils names; }")
+            ET.ElementTree(child).write(module_dir / "pom.xml")
+        tree.write(pom)
+        return io.findtext("{*}version"), lang.findtext("{*}version")
+
+    def create_gradle_subprojects(self, io_version, lang_version):
+        with (self.project / "settings.gradle").open("a") as settings:
+            settings.write("include 'app', 'library'\n")
+
+        # The substitution contributes a first-level module absent from declarable
+        # configurations, Gradle's equivalent of an inherited Maven dependency.
+        (self.project / "build.gradle").write_text(f"""
+plugins {{ id 'se.kth.castor.depclean-gradle-plugin' version '{VERSION}' }}
+subprojects {{
+    apply plugin: 'java'
+    apply plugin: 'se.kth.castor.depclean-gradle-plugin'
+    repositories {{ mavenCentral() }}
+    configurations {{
+        sharedLibraries
+        implementation.extendsFrom(sharedLibraries)
+        unrelatedTools
+        configureEach {{
+            resolutionStrategy.dependencySubstitution {{
+                substitute module('example:convention') using module('org.apache.commons:commons-lang3:{lang_version}')
+            }}
+        }}
+    }}
+    dependencies {{
+        sharedLibraries 'example:convention:1'
+        unrelatedTools 'example:must-not-resolve:1'
+    }}
+    depclean {{
+        createResultJson = true
+        includeTypeLists = true
+        createCallGraphCsv = true
+    }}
+}}
+project(':app') {{
+    dependencies {{ sharedLibraries 'commons-io:commons-io:{io_version}' }}
+}}
+""")
+
+    def test_inherited_dependency_and_custom_configuration_across_modules(self):
+        self.create_gradle_subprojects(*self.create_maven_reactor())
+        maven = [MVN, "-ntp", "test-compile", GOAL, "-DcreateResultJson=true",
+                 "-DcreateCallGraphCsv=true", "-DincludeTypeLists=true"]
+        gradle = [GRADLE, "--warning-mode", "fail"]
+        for command in (maven + ["-pl", "app"], gradle + [":app:testClasses", ":app:debloat"]):
+            subprocess.run(command, cwd=self.project, check=True)
+        for directory in ("target", "build"):
+            self.assertTrue((self.project / "app" / directory / "depclean-results.json").is_file())
+            self.assertFalse((self.project / "library" / directory / "depclean-results.json").exists())
+
+        for command in (maven, gradle + ["testClasses", ":debloat"]):
+            subprocess.run(command, cwd=self.project, check=True)
+        for module, expected in (("app", "bloated"), ("library", "used")):
+            with self.subTest(module=module):
+                directory = self.project / module
+                nodes, edges = reports(directory / "target")
+                self.assertEqual((nodes, edges), reports(directory / "build"))
+                self.assertTrue(edges)
+                info = {key: data for key, data, _ in nodes}
+                inherited = self.library(info, "org.apache.commons:commons-lang3")
+                self.assertEqual(("inherited", expected), (inherited["type"], inherited["status"]))
+                self.assertEqual(2 if module == "app" else 1, len(nodes))
+                if module == "app":
+                    direct = self.library(info, "commons-io:commons-io")
+                    self.assertEqual(("direct", "used"), (direct["type"], direct["status"]))
+
     def test_reports(self):
         self.analyze()
         nodes = self.compare()
