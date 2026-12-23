@@ -39,6 +39,7 @@ import se.kth.depclean.utils.DependencyUtils;
 final class GradleDependencyManager implements DependencyManagerWrapper {
 
   private final Logger logger;
+  private final boolean createClassUsageCsv;
   private final DependencyGraph graph;
   private final Path projectDirectory;
   private final Path buildDirectory;
@@ -55,6 +56,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
 
   GradleDependencyManager(Project project, Set<Configuration> configurations) {
     this.logger = project.getLogger();
+    this.createClassUsageCsv = false;
     this.projectDirectory = project.getProjectDir().toPath();
     this.buildDirectory = project.getLayout().getBuildDirectory().get().getAsFile().toPath();
     this.projectName = project.getName();
@@ -79,6 +81,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
   GradleDependencyManager(String serialized, Logger logger) {
     this.logger = logger;
     JsonObject snapshot = JsonParser.parseString(serialized).getAsJsonObject();
+    createClassUsageCsv = snapshot.get("createClassUsageCsv").getAsBoolean();
     projectDirectory = Path.of(snapshot.get("projectDirectory").getAsString());
     buildDirectory = Path.of(snapshot.get("buildDirectory").getAsString());
     projectName = snapshot.get("projectName").getAsString();
@@ -302,36 +305,28 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
           .forEach(type -> dependencyByClass.putIfAbsent(type.getValue(), entry.getKey()));
     }
     ClassUsageGraph usageGraph = analysis.getClassUsageGraph();
-    try (java.io.BufferedWriter writer =
-        Files.newBufferedWriter(
-            file, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
-      usageGraph.getUsagesPerClass().entrySet().stream()
-          .sorted(java.util.Map.Entry.comparingByKey())
-          .forEach(usages ->
-              usages.getValue().stream()
-                  .sorted()
-                  .forEach(target -> {
-                    Dependency dependency = dependencyByClass.get(target);
-                    if (dependency != null) {
-                      try {
-                        writer.write(
-                            usages.getKey()
-                                + ","
-                                + target
-                                + ","
-                                + dependency.getGroupId()
-                                + ":"
-                                + dependency.getDependencyId()
-                                + ":"
-                                + dependency.getVersion()
-                                + "\n");
-                      } catch (IOException e) {
-                        throw new java.io.UncheckedIOException(e);
-                      }
-                    }
-                  }));
-    } catch (java.io.UncheckedIOException e) {
-      throw e.getCause();
+    try (var writer =
+            Files.newBufferedWriter(
+                file, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        var legacy =
+            createClassUsageCsv
+                ? Files.newBufferedWriter(buildDirectory.resolve("class-usage.csv"))
+                : java.io.Writer.nullWriter()) {
+      if (createClassUsageCsv) {
+        legacy.write("OriginClass,TargetClass,Dependency\n");
+      }
+      for (var usages : new java.util.TreeMap<>(usageGraph.getUsagesPerClass()).entrySet()) {
+        for (String target : new java.util.TreeSet<>(usages.getValue())) {
+          Dependency dependency = dependencyByClass.get(target);
+          if (dependency != null) {
+            String edge = usages.getKey() + "," + target + ",";
+            writer.write(edge + canonical(dependency) + "\n");
+            if (createClassUsageCsv) {
+              legacy.write(edge + coordinate(dependency) + "\n");
+            }
+          }
+        }
+      }
     }
   }
 
@@ -341,7 +336,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     Dependency root = graph.projectCoordinates();
     json.beginObject()
         .name("id")
-        .value(coordinate(root) + ":null")
+        .value(canonical(root) + ":null")
         .name("coordinates")
         .value(coordinate(root))
         .name("groupId")
@@ -365,8 +360,12 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         .name("usedTypeCount")
         .value(0)
         .name("usageRatio")
-        .value(0.0)
-        .name("usedOnlyByTests")
+        .value(0.0);
+    if (includeTypeLists) {
+      json.name("allTypes").beginArray().endArray();
+      json.name("usedTypes").beginArray().endArray();
+    }
+    json.name("usedOnlyByTests")
         .value(false)
         .name("children")
         .beginArray();
@@ -392,17 +391,9 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     if (info == null || !visited.add(dependency)) {
       return;
     }
-    String id =
-        dependency.getGroupId()
-            + ":"
-            + dependency.getDependencyId()
-            + ":jar:"
-            + dependency.getVersion()
-            + ":"
-            + dependency.getScope();
     json.beginObject()
         .name("id")
-        .value(id)
+        .value(canonical(dependency))
         .name("coordinates")
         .value(coordinates)
         .name("groupId")
@@ -422,7 +413,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         .name("status")
         .value(info.status())
         .name("parent")
-        .value(coordinate(parent));
+        .value(canonical(parent));
     json.name("typeCount").value(info.allTypes().size());
     json.name("usedTypeCount").value(info.usedTypes().size());
     json.name("usageRatio")
@@ -474,6 +465,17 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
       json.value(value);
     }
     json.endArray();
+  }
+
+  /** Maven-style JAR identifier, including the scope for dependency nodes. */
+  private static String canonical(Dependency dependency) {
+    String scope = dependency.getScope();
+    return dependency.getGroupId()
+        + ":"
+        + dependency.getDependencyId()
+        + ":jar:"
+        + dependency.getVersion()
+        + (scope == null || scope.isEmpty() ? "" : ":" + scope);
   }
 
   private static String coordinate(Dependency dependency) {

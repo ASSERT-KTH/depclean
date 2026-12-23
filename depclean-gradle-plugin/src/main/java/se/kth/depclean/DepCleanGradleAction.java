@@ -3,7 +3,6 @@ package se.kth.depclean;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.Set;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
@@ -61,7 +60,6 @@ public final class DepCleanGradleAction {
     boolean failTransitive = snapshot.get("failIfUnusedTransitive").getAsBoolean();
     boolean createDebloated = snapshot.get("createBuildDebloated").getAsBoolean();
     boolean createJson = snapshot.get("createResultJson").getAsBoolean();
-    boolean createCsv = snapshot.get("createClassUsageCsv").getAsBoolean();
     try {
       new DepCleanManager(
               new GradleDependencyManager(serialized, logger),
@@ -79,20 +77,6 @@ public final class DepCleanGradleAction {
               snapshot.get("includeTypeLists").getAsBoolean(),
               snapshot.get("forkJvm").getAsBoolean())
           .execute();
-      if (createJson && createCsv) {
-        java.nio.file.Path buildDirectory =
-            java.nio.file.Path.of(snapshot.get("buildDirectory").getAsString());
-        java.nio.file.Path callGraph = buildDirectory.resolve("depclean-callgraph.csv");
-        java.nio.file.Path legacyCallGraph = buildDirectory.resolve("class-usage.csv");
-        if (Files.exists(callGraph)) {
-          try (var reader = Files.newBufferedReader(callGraph);
-              var writer = Files.newBufferedWriter(legacyCallGraph)) {
-            reader.readLine();
-            writer.write("OriginClass,TargetClass,Dependency\n");
-            reader.transferTo(writer);
-          }
-        }
-      }
     } catch (AnalysisFailureException | IOException e) {
       throw new GradleException(
           e.getMessage() == null ? "Dependency analysis failed" : e.getMessage(), e);

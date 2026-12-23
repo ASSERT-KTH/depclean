@@ -137,7 +137,12 @@ class DepCleanGradleFT extends Specification {
         assert lines[0] == "OriginClass,TargetClass,Dependency"
         List<String> edges = lines.drop(1)
         assert edges.any { it.contains("TargetDependencyExample,org.apache.commons.io.FileUtils,") }
-        assert new File(json_should_be_correct, "build/depclean-callgraph.csv").readLines().drop(1) == edges
+        def canonicalEdges = new File(json_should_be_correct, "build/depclean-callgraph.csv").readLines()
+        assert canonicalEdges.first() == "OriginClass,TargetClass,TargetDependency"
+        assert canonicalEdges.drop(1).any { it.endsWith("," + testOnly.id) }
+        assert report.id == "org.foo.bar:foobar:jar:1.0.0-SNAPSHOT:null"
+        assert report.children.every { it.parent == "org.foo.bar:foobar:jar:1.0.0-SNAPSHOT" }
+        assert report.allTypes == [] && report.usedTypes == []
         assert edges.every { it.split(",").length == 3 }
         assert edges.size() == edges.toSet().size()
         // JDK classes belong to no dependency, so they never appear as targets
