@@ -250,7 +250,6 @@ jobs:
       - name: Compare Maven and Gradle reports
         if: matrix.test-java == 25
         run: |
-          ./mvnw -ntp install -DskipTests -DskipITs -q
           ./depclean-gradle-plugin/gradlew -p depclean-gradle-plugin publishToMavenLocal
           python3 scripts/test-plugin-contract.py
 
