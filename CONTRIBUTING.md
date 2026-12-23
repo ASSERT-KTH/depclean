@@ -58,6 +58,8 @@ The version is carried not only by the Maven POMs but also by the Gradle plugin 
 
 From a clean `master` checkout synced with upstream, run **`scripts/release.sh release X.Y.Z`** with an authenticated GitHub CLI. Leave the command running in a dedicated checkout. Review and merge the release PR, then approve the Deploy jobs in the `release` environment. The script watches the dispatched run, waits for Maven Central, publishes the draft GitHub release and opens the next patch snapshot PR. Review that PR separately.
 
+The coordinator stops if master moves before dispatch or the release tag differs from the checkout at finish. For manual dispatch, supply the reviewed full commit SHA as `expectedSha`. Inspect intervening commits before retrying.
+
 For a preview, append `--dry-run`. Run `scripts/test-release.sh` to exercise the coordinator with simulated Git, GitHub, builds and Central.
 
 For manual recovery, inspect Actions and the release tag before resuming. Use `prepare X.Y.Z` to create the version PR, `publish X.Y.Z` after syncing the merged commit to local master, or `finish X.Y.Z` after a successful deployment. If deployment failed after publishing to Central, resolve the remaining steps before finishing. Never redeploy a published version.

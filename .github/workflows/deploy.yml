@@ -2,6 +2,10 @@ name: Deploy
 on:
   workflow_dispatch:
     inputs:
+      expectedSha:
+        description: "Full commit SHA of the reviewed release on master"
+        required: true
+        type: string
       newVersion:
         description: "New version"
         required: true
@@ -25,6 +29,15 @@ jobs:
       # The commit the release tag points to, for the jobs that build from the release
       tag-sha: ${{ steps.tag.outputs.sha }}
     steps:
+      - name: Verify reviewed release commit
+        env:
+          EXPECTED_SHA: ${{ inputs.expectedSha }}
+        run: |
+          if [[ "$GITHUB_SHA" != "$EXPECTED_SHA" ]]; then
+            echo "::error::master moved after review. Check the release commit before retrying."
+            exit 1
+          fi
+
       - name: Check out Git repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
