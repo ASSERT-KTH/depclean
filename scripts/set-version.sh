@@ -74,7 +74,6 @@ set_literals() {
     set_readme "$v"
   fi
   apply "$GRADLE_BUILD" "^version = '" "s|^version = '[^']*'|version = '$v'|"
-  apply "$GRADLE_BUILD" "depcleanVersion = '" "s|(depcleanVersion = ')[^']*'|\1$v'|"
   apply "$GRADLE_README" "depclean-gradle-plugin' version '" "s|(depclean-gradle-plugin' version ')[^']*'|\1$v'|"
 }
 

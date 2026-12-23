@@ -2,9 +2,7 @@ plugins {
     id 'com.diffplug.spotless' version '8.12.0'
     id 'groovy'
     id 'jacoco'
-    id 'java'
     id 'com.gradle.plugin-publish' version '2.2.1'
-    id 'jvm-test-suite'
     id 'net.ltgt.errorprone' version '5.2.0'
 }
 
@@ -34,29 +32,22 @@ repositories {
 }
 
 ext {
-    depcleanVersion = '2.4.2-SNAPSHOT'
     errorProneCoreVersion = '2.53.0'
     gsonVersion = '2.15.0'
     jspecifyVersion = '1.0.1'
     nullawayVersion = '0.14.4'
-    slf4jVersion = '2.0.20'
     spockVersion = '2.5-groovy-4.0'
-    spotbugsAnnotationsVersion = '4.10.5'
 }
 
 dependencies {
-    implementation(gradleApi())
-    implementation("se.kth.castor:depclean-core:${depcleanVersion}")
+    implementation("se.kth.castor:depclean-core:${project.version}")
     implementation("com.google.code.gson:gson:${gsonVersion}")
-    implementation("org.slf4j:slf4j-api:${slf4jVersion}")
     compileOnly("org.jspecify:jspecify:${jspecifyVersion}")
 
-    compileOnly("com.github.spotbugs:spotbugs-annotations:${spotbugsAnnotationsVersion}")
 
     testImplementation("org.spockframework:spock-core:${spockVersion}")
 
     errorprone("com.google.errorprone:error_prone_core:${errorProneCoreVersion}")
-    compileOnly("com.google.errorprone:error_prone_annotations:${errorProneCoreVersion}")
     annotationProcessor("com.uber.nullaway:nullaway:${nullawayVersion}")
 }
 
@@ -76,10 +67,10 @@ tasks.withType(Test).configureEach {
     }
     // Show full exception detail on CI, where the HTML report is not accessible
     testLogging {
-        exceptionFormat 'full'
-        showExceptions true
-        showCauses true
-        showStackTraces true
+        exceptionFormat = 'full'
+        showExceptions = true
+        showCauses = true
+        showStackTraces = true
     }
     finalizedBy tasks.named('jacocoTestReport')
 }
