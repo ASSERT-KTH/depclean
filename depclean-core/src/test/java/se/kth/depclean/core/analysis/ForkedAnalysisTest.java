@@ -3,11 +3,13 @@ package se.kth.depclean.core.analysis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -120,6 +122,14 @@ class ForkedAnalysisTest {
     assertThatThrownBy(() -> runChildWith("bogus\tvalue\n"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("Unknown analysis input key");
+  }
+
+  @Test
+  void rejectsTruncatedGraphRecords() {
+    BufferedReader reader = new BufferedReader(new StringReader("P\tapp.Main\nU\n"));
+    assertThatThrownBy(() -> ForkedAnalysis.readGraph(reader))
+        .isInstanceOf(AnalysisFailureException.class)
+        .hasMessageContaining("Malformed analysis output line: U");
   }
 
   private List<File> classpath() {
