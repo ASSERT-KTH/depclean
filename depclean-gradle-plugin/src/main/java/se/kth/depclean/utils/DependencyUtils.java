@@ -55,20 +55,8 @@ public final class DependencyUtils {
     for (String configName : configNames) {
       Configuration config = container.findByName(configName);
       if (config != null && config.isCanBeResolved()) {
-        try {
-          // Double-check by trying to access basic metadata
-          config.getState();
-          result.add(config);
-          project.getLogger().debug("Including {} configuration: {}", label, configName);
-        } catch (Exception e) {
-          project
-              .getLogger()
-              .debug(
-                  "Skipping problematic {} configuration {}: {}",
-                  label,
-                  configName,
-                  e.getMessage());
-        }
+        result.add(config);
+        project.getLogger().debug("Including {} configuration: {}", label, configName);
       }
     }
     return result;
