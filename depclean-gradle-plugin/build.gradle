@@ -34,7 +34,7 @@ repositories {
 }
 
 ext {
-    errorProneCoreVersion = '2.53.0'
+    errorProneCoreVersion = '2.54.0'
     gsonVersion = '2.15.0'
     jspecifyVersion = '1.0.1'
     nullawayVersion = '0.14.4'

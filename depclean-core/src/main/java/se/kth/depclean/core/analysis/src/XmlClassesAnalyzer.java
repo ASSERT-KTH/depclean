@@ -80,7 +80,7 @@ public final class XmlClassesAnalyzer {
             TrueFileFilter.INSTANCE)) {
       classes.addAll(collectFromFile(file));
     }
-    return classes;
+    return Collections.unmodifiableSet(classes);
   }
 
   private Set<String> collectFromFile(File file) {
@@ -133,7 +133,7 @@ public final class XmlClassesAnalyzer {
         addSpellingVariants(className, result);
       }
     }
-    return result;
+    return Collections.unmodifiableSet(result);
   }
 
   /**

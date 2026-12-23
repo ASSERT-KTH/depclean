@@ -246,7 +246,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     } catch (IOException e) {
       logger.warn("Could not read annotation processor declarations: {}", e.getMessage());
     }
-    return result;
+    return Collections.unmodifiableSet(result);
   }
 
   @Override
@@ -520,7 +520,7 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
     }
     Set<SourceSet> result = new HashSet<>();
     sourceSets.forEach(result::add);
-    return result;
+    return Collections.unmodifiableSet(result);
   }
 
   private static boolean isTestSourceSet(SourceSet sourceSet) {
