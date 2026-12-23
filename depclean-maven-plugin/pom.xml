@@ -30,11 +30,10 @@
     <plexus-utils.version>4.3.0</plexus-utils.version>
     <maven-plugin-annotations.version>3.16.0</maven-plugin-annotations.version>
     <maven-reporting-api.version>4.1.0</maven-reporting-api.version>
-    <maven-reporting-impl.version>4.0.0</maven-reporting-impl.version>
+    <maven-reporting-impl.version>4.1.0</maven-reporting-impl.version>
     <plexus-xml.version>4.2.2</plexus-xml.version>
 
     <!-- Plugins -->
-    <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
     <maven-plugin-plugin.version>3.16.0</maven-plugin-plugin.version>
 
     <!-- Build settings -->
@@ -198,7 +197,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
-        <version>${maven-failsafe-plugin.version}</version>
+        <version>${maven-surefire-plugin.version}</version>
         <configuration>
           <includes>
             <include>**/*IT.java</include>
@@ -271,15 +270,6 @@
                requireJavaVersion, which is only the BUILD requirement. -->
           <requiredJavaVersion>${java.version}</requiredJavaVersion>
         </configuration>
-        <executions>
-          <execution>
-            <id>mojo-descriptor</id>
-            <goals>
-              <goal>descriptor</goal>
-            </goals>
-            <phase>process-classes</phase>
-          </execution>
-        </executions>
       </plugin>
 
       <!-- Checkstyle-->
