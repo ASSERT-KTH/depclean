@@ -197,12 +197,12 @@ jobs:
         with:
           validate-wrappers: true
 
-      - name: Build with maven (Building missing/local dependencies)
-        run: ./mvnw -ntp clean install -DskipTests -q
+      - name: Install the local core for Gradle
+        run: ./mvnw -ntp -pl depclean-core -am clean install -DskipTests -q
 
       - name: Build with Gradle
         working-directory: ./depclean-gradle-plugin
-        run: ./gradlew clean build -PtestJavaVersion=${{ matrix.test-java }}
+        run: ./gradlew clean build --warning-mode fail -PtestJavaVersion=${{ matrix.test-java }}
 
       - name: "Codecov (gradle plugin)"
         if: matrix.test-java == 25 && github.repository == 'ASSERT-KTH/depclean'
