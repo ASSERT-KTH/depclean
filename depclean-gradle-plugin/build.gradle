@@ -84,6 +84,17 @@ tasks.withType(Test).configureEach {
     finalizedBy tasks.named('jacocoTestReport')
 }
 
+// TestKit configuration-cache runs cannot share the JaCoCo agent with Gradle's instrumentation
+// agent. The dedicated cache check disables coverage instrumentation for its TestKit daemon.
+if (project.hasProperty('configurationCacheTest')) {
+    tasks.withType(Test).configureEach {
+        systemProperty 'depclean.configurationCacheTest', 'true'
+        extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension) { coverage ->
+            coverage.enabled = false
+        }
+    }
+}
+
 jacoco {
     toolVersion = '0.8.16'
 }

@@ -5,6 +5,7 @@ import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.apache.commons.io.FileUtils
+import groovy.json.JsonSlurper
 import spock.lang.Specification
 
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS
@@ -26,6 +27,10 @@ class DepCleanGradleFT extends Specification {
 
         then:
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
+        if (Boolean.getBoolean("depclean.configurationCacheTest")) {
+            BuildResult secondRun = createRunner(emptyProjectFile, "debloat")
+            assert secondRun.output.contains("Reusing configuration cache")
+        }
     }
 
     String projectPath1 = "src/test/resources-fts/all_dependencies_unused"
@@ -114,6 +119,12 @@ class DepCleanGradleFT extends Specification {
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
         assert generatedResultDotJson.exists()
+
+        and: "the Gradle report uses the shared depclean JSON node format"
+        def report = new JsonSlurper().parse(generatedResultDotJson)
+        assert report.children.every { it.containsKey("typeCount") && it.containsKey("usedTypeCount") }
+        assert report.children.every { !it.containsKey("omitted") }
+        assert report.children.find { it.artifactId == "commons-codec" }.usage.mainClasses == ["org.UseCommonsCodec"]
 
         and: "the class-usage CSV lists each edge once, under the dependency owning its target"
         List<String> lines = generatedClassUsageCsv.readLines()
@@ -210,38 +221,30 @@ class DepCleanGradleFT extends Specification {
     }
 
     private static BuildResult createRunner(File project, String argument) {
+        List<String> arguments = [argument]
+        if (Boolean.getBoolean("depclean.configurationCacheTest")) {
+            arguments.add("--configuration-cache")
+        }
         BuildResult result = GradleRunner.create()
                 .withProjectDir(project)
                 // The plugin under test comes from this build, not from a published artifact
                 .withPluginClasspath()
-                .withArguments(argument)
+                .withArguments(arguments)
                 .withDebug(true)
                 .build()
         return result
     }
 
     private static boolean compareOutputs(File expectedOutputFile, File originalOutputFile) {
-
-        FileReader fileReader1 = new FileReader(expectedOutputFile)
-        FileReader fileReader2 = new FileReader(originalOutputFile)
-        BufferedReader reader1 = new BufferedReader(fileReader1)
-        BufferedReader reader2 = new BufferedReader(fileReader2)
-
-        String line1, line2
-        while (true) {
-            // Continue while there are equal lines
-            line1 = reader1.readLine()
-            line2 = reader2.readLine()
-
-            if (line1 == null) {
-                // End of file 1
-                return 1
-            }
-            if (!line1.trim().equalsIgnoreCase(line2.trim())) {
-                // Different lines, or end of file 2
-                return 0
-            }
-        }
+        List<String> expected = expectedOutputFile.readLines().collect { it.trim() }
+        List<String> actual = originalOutputFile.readLines().collect { it.trim() }
+        int titleIndex = actual.findIndexOf { it.startsWith("D E P C L E A N   A N A L Y S I S   R E S U L T S") }
+        assert titleIndex > 0 : "DepClean analysis header was missing from output"
+        assert actual[titleIndex - 1] == "-------------------------------------------------------"
+        assert actual[titleIndex + 1] == "-------------------------------------------------------"
+        actual = actual.subList(titleIndex - 1, actual.size())
+                .takeWhile { !it.startsWith("Analysis done in") && !it.startsWith("BUILD SUCCESSFUL") }
+        return expected == actual
     }
 
     private static boolean checkTaskOutcome(TaskOutcome outcome) {

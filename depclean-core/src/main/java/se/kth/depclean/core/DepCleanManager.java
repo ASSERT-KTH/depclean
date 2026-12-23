@@ -287,7 +287,7 @@ public class DepCleanManager {
         extraClasses,
         extraClassSources);
     addExtraClasses(
-        importedClasses(dependencyManager.getSourceDirectory()),
+        importedClasses(dependencyManager.getSourceDirectories()),
         ExtraClassSource.IMPORT,
         extraClasses,
         extraClassSources);
@@ -300,7 +300,7 @@ public class DepCleanManager {
     // The same for the tests
     final Set<ClassName> extraTestClasses = new HashSet<>();
     addExtraClasses(
-        importedClasses(dependencyManager.getTestDirectory()),
+        importedClasses(dependencyManager.getTestDirectories()),
         ExtraClassSource.IMPORT,
         extraTestClasses,
         extraClassSources);
@@ -344,6 +344,13 @@ public class DepCleanManager {
         .collectImportedClassesFromSource().stream()
             .map(ClassName::new)
             .collect(Collectors.toSet());
+  }
+
+  private static Set<ClassName> importedClasses(Set<Path> sourceDirectories) {
+    return sourceDirectories.stream()
+        .map(DepCleanManager::importedClasses)
+        .flatMap(Set::stream)
+        .collect(Collectors.toSet());
   }
 
   private static Set<ClassName> xmlReferencedClasses(Set<Path> resourcesDirectories) {
