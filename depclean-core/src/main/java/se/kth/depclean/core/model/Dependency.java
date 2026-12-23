@@ -149,7 +149,8 @@ public class Dependency {
       return false;
     }
     Dependency that = (Dependency) o;
-    return Objects.equals(groupId, that.groupId)
+    return coordinateHash == that.coordinateHash
+        && Objects.equals(groupId, that.groupId)
         && Objects.equals(dependencyId, that.dependencyId)
         && Objects.equals(version, that.version)
         && Objects.equals(scope, that.scope);

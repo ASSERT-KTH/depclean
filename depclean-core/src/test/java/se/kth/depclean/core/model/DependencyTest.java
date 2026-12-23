@@ -12,6 +12,14 @@ import se.kth.depclean.core.analysis.ProjectContextCreator;
 class DependencyTest {
 
   @Test
+  void distinguishesCoordinatesWithCollidingHashes() {
+    Dependency first = new Dependency("org.example", "Aa", "1", null);
+    Dependency second = new Dependency("org.example", "BB", "1", null);
+    assertThat(first.hashCode()).isEqualTo(second.hashCode());
+    assertThat(first).isNotEqualTo(second);
+  }
+
+  @Test
   void resolvesEqualCoordinatesAcrossDifferentFilesAndKeepsScopesDistinct(@TempDir Path dir) {
     Dependency compile = new Dependency("org.example", "lib", "1", "compile", dir.toFile());
     Dependency test = new Dependency("org.example", "lib", "1", "test", null);
