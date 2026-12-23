@@ -18,9 +18,7 @@
 package se.kth.depclean;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -133,19 +131,17 @@ public class DepCleanReportMojo extends AbstractMavenReport {
         new AnalysisSnapshot.Settings(ignoreTests, ignoreScopes, ignoreDependencies);
     AnalysisSnapshotFile snapshotFile =
         new AnalysisSnapshotFile(Paths.get(project.getBuild().getDirectory()));
+    MavenDependencyManager manager =
+        new MavenDependencyManager(getLog(), project, session, dependencyGraphBuilder);
     try {
-      String inputsFingerprint =
-          AnalysisInputs.fingerprint(
-              project.getFile().toPath(),
-              classDirectories(),
-              AnalysisInputs.resolvedCoordinates(project));
+      String inputsFingerprint = AnalysisInputs.fingerprint(project, manager, ignoreTests);
       Optional<AnalysisSnapshot> stored = snapshotFile.readIfFresh(settings, inputsFingerprint);
       AnalysisSnapshot snapshot;
       if (stored.isPresent()) {
         getLog().info("Reusing the DepClean analysis from " + snapshotFile.getPath());
         snapshot = stored.get();
       } else {
-        snapshot = analyze(settings, inputsFingerprint);
+        snapshot = analyze(settings, inputsFingerprint, manager);
         snapshotFile.write(snapshot);
       }
       new DepCleanReportRenderer(getSink(), snapshot, project.getName(), stored.isPresent())
@@ -155,11 +151,12 @@ public class DepCleanReportMojo extends AbstractMavenReport {
     }
   }
 
-  private AnalysisSnapshot analyze(AnalysisSnapshot.Settings settings, String inputsFingerprint)
+  private AnalysisSnapshot analyze(
+      AnalysisSnapshot.Settings settings, String inputsFingerprint, MavenDependencyManager manager)
       throws AnalysisFailureException, IOException, MavenReportException {
     ProjectDependencyAnalysis analysis =
         new DepCleanManager(
-                new MavenDependencyManager(getLog(), project, session, dependencyGraphBuilder),
+                manager,
                 false,
                 ignoreTests,
                 ignoreScopes,
@@ -178,12 +175,5 @@ public class DepCleanReportMojo extends AbstractMavenReport {
       throw new MavenReportException("DepClean did not analyse the project");
     }
     return AnalysisSnapshot.from(analysis, settings, inputsFingerprint);
-  }
-
-  private List<Path> classDirectories() {
-    return AnalysisInputs.classDirectories(
-        Paths.get(project.getBuild().getOutputDirectory()),
-        Paths.get(project.getBuild().getTestOutputDirectory()),
-        ignoreTests);
   }
 }
