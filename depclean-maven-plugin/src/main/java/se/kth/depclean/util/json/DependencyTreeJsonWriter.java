@@ -108,8 +108,6 @@ public final class DependencyTreeJsonWriter {
         .value(artifact.getScope())
         .name("packaging")
         .value(artifact.getType())
-        .name("omitted")
-        .value(false)
         .name("classifier")
         .value(classifierOf(artifact))
         .name("size")

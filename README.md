@@ -147,6 +147,7 @@ mvn se.kth.castor:depclean-maven-plugin:2.4.0:depclean -DfailIfUnusedDirect=true
 
 Each node of `depclean-results.json` describes a dependency: its coordinates, `scope`, `size`, `type` (`direct`, `transitive`, `inherited`), `status` (`used` or `bloated`), and its `children`. Besides these, a node has:
 
+- The tree contains dependencies resolved for the build. It does not include omitted conflict losers; use `mvn dependency:tree -Dverbose` to inspect those.
 - `typeCount`, `usedTypeCount` and `usageRatio`: how many classes the dependency has, and how many of them the project uses. With `includeTypeLists`, `allTypes` and `usedTypes` list them.
 - `usedOnlyByTests`: true for a declared dependency with the `compile` or `runtime` scope that only the tests use. It can be declared with the `test` scope.
 - `usage`, for a used dependency: why it is used. `mainClasses` and `testClasses` are the classes of the project that reference it, `dependencies` the other dependencies that reference it (how the project reaches it without referencing it itself), `services` the service types it provides an implementation of in `META-INF/services`, in its `module-info`, or as a Spring Boot auto-configuration, `xmlResources`, `imports` and `annotationProcessors` its classes found in XML resources, in the imports of the sources and in the annotation processors of the build. `ignored` is true when `ignoreDependencies` or `ignoreScopes` made it used.
