@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        mavenLocal()
+        gradlePluginPortal()
+    }
+    plugins {
+        id 'se.kth.castor.depclean-gradle-plugin' version providers.gradleProperty('depcleanVersion').get()
+    }
+}
+
+rootProject.name = 'demo'

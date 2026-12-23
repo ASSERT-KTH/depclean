@@ -1,0 +1,127 @@
+name: Demo
+# Re-records the README animations (.img/demo.gif and .img/demo-gradle.gif) with VHS from the
+# demo projects in .github/demo and .github/demo-gradle, using the plugins built from this commit,
+# so the animations always show the output of the current release.
+#
+# - pull_request: records the GIFs and uploads them as a workflow artifact for review.
+# - release / workflow_dispatch: records the GIFs and opens (or updates) a pull request with them.
+#   This needs "Allow GitHub Actions to create and approve pull requests" in the repository settings.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - .github/demo/**
+      - .github/demo-gradle/**
+      - .img/*.tape
+      - .img/demo-shell.sh
+      - .img/demo-background.png
+      - .github/workflows/demo.yml
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  record:
+    name: Record demo GIFs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 21 for the Gradle plugin toolchain, 25 (the default) for everything else
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: |
+            21
+            25
+          distribution: "temurin"
+          cache: "maven"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+
+      - name: Install the plugins into the local repository
+        id: version
+        run: |
+          ./mvnw -ntp --batch-mode install -DskipTests -Djacoco.skip=true
+          (cd depclean-gradle-plugin && ./gradlew publishToMavenLocal -x test)
+          echo "version=$(./mvnw -ntp -q help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_OUTPUT"
+
+      # Resolves every dependency up front so no download output ends up in the recordings
+      - name: Prepare the demo projects
+        env:
+          MAVEN_ARGS: -ntp -Ddepclean.version=${{ steps.version.outputs.version }}
+          ORG_GRADLE_PROJECT_depcleanVersion: ${{ steps.version.outputs.version }}
+        run: |
+          mvn -f .github/demo/pom.xml clean verify dependency:tree
+          cp -r depclean-gradle-plugin/gradlew depclean-gradle-plugin/gradle .github/demo-gradle/
+          (cd .github/demo-gradle && ./gradlew debloat)
+
+      - name: Record the Maven demo
+        uses: charmbracelet/vhs-action@0aaf74bab0f8f2acdeb31659800925cce8923073 # v3.0.0
+        env:
+          MAVEN_ARGS: -ntp -Ddepclean.version=${{ steps.version.outputs.version }}
+        with:
+          path: .img/demo.tape
+          install-fonts: true
+
+      - name: Record the Gradle demo
+        uses: charmbracelet/vhs-action@0aaf74bab0f8f2acdeb31659800925cce8923073 # v3.0.0
+        env:
+          ORG_GRADLE_PROJECT_depcleanVersion: ${{ steps.version.outputs.version }}
+        with:
+          path: .img/demo-gradle.tape
+          install-fonts: true
+
+      - name: Upload the GIFs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-gifs
+          path: .img/*.gif
+          if-no-files-found: error
+
+  publish:
+    name: Open a pull request with the new GIFs
+    needs: record
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # The release tag points to master; the pull request always targets the tip of master
+      - name: Checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+
+      - name: Download the GIFs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-gifs
+          path: .img
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: demo-gifs
+          delete-branch: true
+          add-paths: .img/*.gif
+          commit-message: "docs: re-record the demo GIFs for ${{ github.event.release.tag_name || github.ref_name }}"
+          title: "docs: re-record the demo GIFs for ${{ github.event.release.tag_name || github.ref_name }}"
+          body: |
+            Re-recorded `.img/demo.gif` and `.img/demo-gradle.gif` with the plugins built from ${{ github.sha }}
+            by the [Demo workflow](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).

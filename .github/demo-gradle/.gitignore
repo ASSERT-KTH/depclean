@@ -1,0 +1,6 @@
+# Copied from depclean-gradle-plugin/ when the demo is recorded
+/gradlew
+/gradle/
+.gradle/
+build/
+debloated-dependencies.gradle

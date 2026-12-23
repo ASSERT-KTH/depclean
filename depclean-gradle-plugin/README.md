@@ -4,6 +4,10 @@ The DepClean Gradle plugin is designed to automatically detect and remove unused
 It uses `depclean-core` for the heavy bytecode analysis tasks, and provides a Gradle task that reports the unused dependencies of the project and can write a debloated `dependencies { }` block to replace the one in your `build.gradle` file. It never modifies your `build.gradle` itself.
 As with the DepClean Maven plugin, this is a powerful tool to keep your project lean, avoid unnecessary compilation and potential conflicts or security vulnerabilities due to bloated dependencies.
 
+![Gradle demo](../.img/demo-gradle.gif)
+
+The demo runs the plugin on a [small app](../.github/demo-gradle) and is re-recorded on every release.
+
 ### Prototype Stage
 
 **This is currently a prototype project**. 
