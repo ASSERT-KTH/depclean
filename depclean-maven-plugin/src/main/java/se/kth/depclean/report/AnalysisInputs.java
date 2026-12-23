@@ -56,6 +56,8 @@ public final class AnalysisInputs {
    * @deprecated For report reuse, use {@link #fingerprint(MavenProject, MavenDependencyManager,
    *     boolean)} to include all input roots.
    */
+  // Retain the public API until a major release. Java 8 lacks @Deprecated(since).
+  @SuppressWarnings({"java:S1133", "java:S6355"})
   @Deprecated
   public static List<Path> classDirectories(
       Path classDirectory, Path testClassDirectory, boolean ignoreTests) {
@@ -79,6 +81,8 @@ public final class AnalysisInputs {
    * @deprecated These coordinates omit classifiers and contents. Use {@link
    *     #fingerprint(MavenProject, MavenDependencyManager, boolean)} for report reuse.
    */
+  // Retain the public API until a major release. Java 8 lacks @Deprecated(since).
+  @SuppressWarnings({"java:S1133", "java:S6355"})
   @Deprecated
   public static List<String> resolvedCoordinates(MavenProject project) {
     List<String> coordinates = new ArrayList<>();
