@@ -68,12 +68,52 @@ jobs:
       # so no CI-based sonar:sonar step is needed here.
 
   # --------------------------------------------------------------------------------------------------------------------
+  # Build once for every runtime and Gradle consumer. Only transfer the current reactor artifacts.
+  package-plugins:
+    name: Package Maven plugin and core
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 25
+          distribution: temurin
+          cache: maven
+      - name: Install and stage reactor modules
+        id: package
+        run: |
+          ./mvnw -ntp clean install -DskipTests -DskipITs
+          version=$(./mvnw -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          for module in depclean-parent-pom depclean-core depclean-maven-plugin; do
+            dest="staged/$module/$version"
+            mkdir -p "$dest"
+            source="$HOME/.m2/repository/se/kth/castor/$module/$version"
+            cp "$source/$module-$version.pom" "$source/maven-metadata-local.xml" "$dest/"
+            if [[ "$module" != depclean-parent-pom ]]; then
+              cp "$source/$module-$version.jar" "$dest/"
+            fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reactor
+          path: staged/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
   # The maven-plugin main sources target Java 8 bytecode (statically enforced by
   # enforceBytecodeVersion), while the BUILD needs JDK 21+. This job proves the
   # runtime promise: build once on JDK 25, then run the depclean goal on a
   # Java 8 fixture with Maven running on each supported runtime JDK, and on
   # Maven 4 (which itself needs Java 17+) at its JDK floor and on the latest JDK.
   runtime-smoke:
+    needs: package-plugins
     strategy:
       fail-fast: false
       matrix:
@@ -113,12 +153,11 @@ jobs:
         with:
           version: ${{ matrix.maven }}
 
-      - name: "Build and install plugin (JDK 25)"
-        run: ./mvnw -ntp clean install -DskipTests -q
-
-      - name: "Resolve project version"
-        id: version
-        run: echo "version=$(./mvnw -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)" >> "$GITHUB_OUTPUT"
+      - name: Restore reactor artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reactor
+          path: ~/.m2/repository/se/kth/castor
 
       - name: "Run DepClean on the fixture with Maven ${{ matrix.maven }} on JDK ${{ matrix.java-runtime }}"
         env:
@@ -129,8 +168,8 @@ jobs:
         run: |
           "$MVN" -version
           "$MVN" -ntp -f .github/smoke/java8/pom.xml \
-            test-compile se.kth.castor:depclean-maven-plugin:${{ steps.version.outputs.version }}:depclean \
-            se.kth.castor:depclean-maven-plugin:${{ steps.version.outputs.version }}:report \
+            test-compile se.kth.castor:depclean-maven-plugin:${{ needs.package-plugins.outputs.version }}:depclean \
+            se.kth.castor:depclean-maven-plugin:${{ needs.package-plugins.outputs.version }}:report \
             | tee /tmp/depclean-smoke.log
           # Maven 4 prefixes the plugin's stdout with "[INFO] [stdout] ", hence substring matches
           grep 'D E P C L E A N   A N A L Y S I S   R E S U L T S' /tmp/depclean-smoke.log
@@ -169,6 +208,7 @@ jobs:
   # --------------------------------------------------------------------------------------------------------------------
   # For Gradle module
   gradle:
+    needs: package-plugins
     strategy:
       fail-fast: false
       matrix:
@@ -197,8 +237,11 @@ jobs:
         with:
           validate-wrappers: true
 
-      - name: Install the local core for Gradle
-        run: ./mvnw -ntp -pl depclean-core -am clean install -DskipTests -q
+      - name: Restore reactor artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reactor
+          path: ~/.m2/repository/se/kth/castor
 
       - name: Build with Gradle
         working-directory: ./depclean-gradle-plugin
