@@ -8,19 +8,12 @@ import java.util.Set;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
-import org.gradle.api.artifacts.ResolvedArtifact;
 import org.gradle.api.logging.Logger;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import se.kth.depclean.core.DepCleanManager;
 import se.kth.depclean.core.analysis.AnalysisFailureException;
 
 /** Captures Gradle model data as task inputs and runs the shared depclean-core manager. */
 public final class DepCleanGradleAction {
-
-  /** Retained for the public Gradle writing helpers. */
-  private static java.util.Map<ResolvedArtifact, String> ArtifactConfigurationMap =
-      new java.util.HashMap<>();
 
   private DepCleanGradleAction() {}
 
@@ -118,34 +111,5 @@ public final class DepCleanGradleAction {
     Set<String> result = new java.util.HashSet<>();
     snapshot.getAsJsonArray(name).forEach(value -> result.add(value.getAsString()));
     return result;
-  }
-
-  /** Returns a Gradle artifact as {@code group:name:version:configuration}. */
-  @NonNull
-  public static String getName(@NonNull ResolvedArtifact artifact) {
-    String configuration = normalizeConfigurationName(ArtifactConfigurationMap.get(artifact));
-    return artifact.getModuleVersion() + ":" + configuration;
-  }
-
-  private static String normalizeConfigurationName(@Nullable String configuration) {
-    if (configuration == null) {
-      return "compile";
-    }
-    return switch (configuration) {
-      case "runtimeElements", "runtimeClasspath", "apiElements", "compileClasspath" -> "compile";
-      case "testRuntimeElements",
-          "testRuntimeClasspath",
-          "testApiElements",
-          "testCompileClasspath" ->
-          "testCompile";
-      default -> configuration;
-    };
-  }
-
-  /** Drops the configuration suffix from {@code group:name:version:configuration}. */
-  @NonNull
-  public static String getArtifactGroupArtifactId(@NonNull String artifact) {
-    java.util.List<String> parts = com.google.common.base.Splitter.on(':').splitToList(artifact);
-    return parts.get(0) + ":" + parts.get(1) + ":" + parts.get(2);
   }
 }
