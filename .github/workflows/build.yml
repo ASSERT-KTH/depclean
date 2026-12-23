@@ -123,6 +123,8 @@ jobs:
       - name: "Run DepClean on the fixture with Maven ${{ matrix.maven }} on JDK ${{ matrix.java-runtime }}"
         env:
           JAVA_HOME: ${{ env[format('JAVA_HOME_{0}_X64', matrix.java-runtime)] }}
+          # Use the fixture as the Maven base so Java 8 does not load build-only JDK module flags.
+          MAVEN_BASEDIR: ${{ github.workspace }}/.github/smoke/java8
           MVN: ${{ matrix.maven == 'wrapper' && './mvnw' || format('{0}/bin/mvn', steps.runtime-maven.outputs.maven-home) }}
         run: |
           "$MVN" -version
