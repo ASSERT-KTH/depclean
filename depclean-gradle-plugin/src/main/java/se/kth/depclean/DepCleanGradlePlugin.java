@@ -21,6 +21,7 @@ public class DepCleanGradlePlugin implements Plugin<Project> {
   public void apply(@NonNull Project project) {
     project.getExtensions().create("depclean", DepCleanGradlePluginExtension.class);
     createTask(project);
+    registerTask(project, true);
   }
 
   /**
@@ -29,17 +30,27 @@ public class DepCleanGradlePlugin implements Plugin<Project> {
    * @param project the project that owns the task
    */
   public void createTask(Project project) {
+    registerTask(project, false);
+  }
+
+  private static void registerTask(Project project, boolean report) {
     project
         .getTasks()
         .register(
-            "debloat",
+            report ? "depcleanReport" : "debloat",
             DepCleanGradleTask.class,
             task -> {
               task.setGroup("dependency management");
               task.setDescription(
-                  "Analyze project dependencies and report the dependencies that can be removed.");
+                  report
+                      ? "Write a read-only dependency analysis report."
+                      : "Analyze project dependencies and report the dependencies that can be removed.");
               task.getAnalysisMarker()
-                  .set(project.getLayout().getBuildDirectory().file("depclean-analysis.marker"));
+                  .set(
+                      project
+                          .getLayout()
+                          .getBuildDirectory()
+                          .file(report ? "depclean-report.marker" : "depclean-analysis.marker"));
 
               List<Project> analyzedProjects = new ArrayList<>();
               if (project.equals(project.getRootProject())) {
@@ -60,7 +71,8 @@ public class DepCleanGradlePlugin implements Plugin<Project> {
                     extension.isSkipDepClean()
                         ? Set.of()
                         : analysisConfigurations(target, extension);
-                snapshots.add(DepCleanGradleAction.snapshot(target, extension, configurations));
+                snapshots.add(
+                    DepCleanGradleAction.snapshot(target, extension, configurations, report));
                 if (extension.isSkipDepClean()) {
                   continue;
                 }
@@ -74,7 +86,12 @@ public class DepCleanGradlePlugin implements Plugin<Project> {
                     task.getAnalysisInputs().from(sourceSet.getOutput().getClassesDirs());
                   });
                 }
-                addOutputs(task, target, extension);
+                if (report) {
+                  task.getAnalysisOutputs()
+                      .from(target.getLayout().getBuildDirectory().file(GradleHtmlReport.FILE));
+                } else {
+                  addOutputs(task, target, extension);
+                }
               }
               task.getAnalysisData().set(snapshots);
             });

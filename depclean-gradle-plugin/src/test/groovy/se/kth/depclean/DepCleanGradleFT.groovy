@@ -236,6 +236,39 @@ class DepCleanGradleFT extends Specification {
         FileUtils.forceDelete(new File(projectPath7 + "/build"))
     }
 
+    def "read-only report escapes project names and ignores failure and write options"() {
+        given:
+        File dir = java.nio.file.Files.createTempDirectory("depclean-report").toFile()
+        new File(dir, "settings.gradle").text = "rootProject.name = 'a&b'"
+        new File(dir, "build.gradle").text = """
+            plugins {
+                id 'java'
+                id 'se.kth.castor.depclean-gradle-plugin'
+            }
+            repositories { mavenCentral() }
+            dependencies { implementation 'commons-io:commons-io:2.22.0' }
+            depclean {
+                failIfUnusedDirect = true
+                createResultJson = true
+                createBuildDebloated = true
+            }
+        """
+
+        when:
+        createRunner(dir, "depcleanReport")
+        def html = new File(dir, "build/reports/depclean.html").getText("UTF-8")
+
+        then:
+        html.contains("a&amp;b")
+        html.contains("Potentially unused direct (1)")
+        html.contains("commons-io:commons-io:2.22.0:compile")
+        !new File(dir, "build/depclean-results.json").exists()
+        !new File(dir, "debloated-dependencies.gradle").exists()
+
+        cleanup:
+        dir.deleteDir()
+    }
+
     def "generated Gradle dependencies exclude unused children in stable order"() {
         given:
         def root = new Dependency("example", "lib", "1", "testCompile", null)
