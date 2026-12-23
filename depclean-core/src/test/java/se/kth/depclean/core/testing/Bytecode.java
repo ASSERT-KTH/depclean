@@ -67,7 +67,7 @@ public final class Bytecode {
     try (OutputStream out = Files.newOutputStream(jar);
         JarOutputStream jarOut = new JarOutputStream(out);
         Stream<Path> files = Files.walk(classesDirectory)) {
-      for (Path file : files.filter(Files::isRegularFile).sorted().collect(Collectors.toList())) {
+      for (Path file : files.filter(Files::isRegularFile).sorted().toList()) {
         jarOut.putNextEntry(
             new JarEntry(classesDirectory.relativize(file).toString().replace('\\', '/')));
         jarOut.write(Files.readAllBytes(file));

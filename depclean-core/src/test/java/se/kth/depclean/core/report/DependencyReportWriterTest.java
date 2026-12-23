@@ -19,7 +19,7 @@ class DependencyReportWriterTest {
   void quotesCsvFieldsAndEscapesEmbeddedQuotes() throws IOException {
     StringWriter output = new StringWriter();
     DependencyReportWriter.writeEdge(output, "A", "B\nC", "a,\"c\"");
-    assertThat(output.toString()).isEqualTo("A,\"B\nC\",\"a,\"\"c\"\"\"\n");
+    assertThat(output).hasToString("A,\"B\nC\",\"a,\"\"c\"\"\"\n");
   }
 
   @Test

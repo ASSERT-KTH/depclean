@@ -115,7 +115,7 @@ class ForkedAnalysisTest {
   }
 
   @Test
-  void theChildRejectsInputItDoesNotUnderstand() throws Exception {
+  void theChildRejectsInputItDoesNotUnderstand() {
     assertThatThrownBy(() -> runChildWith("a line without a separator\n"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("Malformed analysis input line");
