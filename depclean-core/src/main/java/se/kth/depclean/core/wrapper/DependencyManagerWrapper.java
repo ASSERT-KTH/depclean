@@ -2,6 +2,7 @@ package se.kth.depclean.core.wrapper;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.Set;
 import se.kth.depclean.core.Debloater;
 import se.kth.depclean.core.analysis.graph.DependencyGraph;
@@ -48,12 +49,22 @@ public interface DependencyManagerWrapper {
    */
   Path getSourceDirectory();
 
+  /** All source roots, including custom source sets. */
+  default Set<Path> getSourceDirectories() {
+    return Collections.singleton(getSourceDirectory());
+  }
+
   /**
    * Where the tests sources are. Default is src/main/java.
    *
    * @return the graph
    */
   Path getTestDirectory();
+
+  /** All test source roots, including custom test source sets. */
+  default Set<Path> getTestDirectories() {
+    return Collections.singleton(getTestDirectory());
+  }
 
   /**
    * Where the sources are compiled to.

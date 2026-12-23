@@ -37,6 +37,8 @@ Then, you can run the `debloat` task to analyze your project and report its unus
 ./gradlew debloat
 ```
 
+The `debloat` task supports Gradle's configuration cache and build cache. Its tracked inputs include project source and class files and the files in resolvable dependency configurations.
+
 ### Optional Parameters
 
 The plugin is configured through the `depclean { }` extension in `build.gradle`, for example:
@@ -45,13 +47,12 @@ The plugin is configured through the `depclean { }` extension in `build.gradle`,
 depclean {
     createBuildDebloated = true
     createResultJson = true
-    ignoreConfiguration = ['testCompile']
+    ignoreConfiguration = ['testCompileClasspath']
 }
 ```
 
 The class [DepCleanGradlePluginExtension.java](https://github.com/ASSERT-KTH/depclean/blob/master/depclean-gradle-plugin/src/main/java/se/kth/depclean/DepCleanGradlePluginExtension.java) contains the following parameters currently accepted by DepClean Gradle plugin (all `false`/unset by default):
 
-- `project`: The Gradle project to analyze. It defaults to the project the plugin is applied to and normally does not need to be set.
 - `skipDepClean`: If this is set to true, the execution of the DepClean plugin will be completely skipped.
 - `ignoreTest`: When this parameter is set to true, DepClean will not analyze the test sources in the project. Dependencies only used for testing will be considered unused.
 - `failIfUnusedDirect`: If set to true, and if DepClean identifies any unused direct dependency, the project's build will fail immediately.
@@ -60,7 +61,7 @@ The class [DepCleanGradlePluginExtension.java](https://github.com/ASSERT-KTH/dep
 - `createBuildDebloated`: If set to `true`, it will generate a `debloated-dependencies.gradle` file in the project directory containing a `dependencies { }` block without the unused dependencies (used transitive dependencies are added as direct ones, unused transitive dependencies are excluded).
 - `createResultJson`: When this is `true`, DepClean generates a JSON file with the results of the analysis, named `depclean-results.json`, in the `build` directory.
 - `createClassUsageCsv`: If this is set to `true`, it generates a CSV file with the result of the analysis, including the columns: `OriginClass`, `TargetClass`, and `Dependency`. The file is named `class-usage.csv` and is located in the `build` directory. It is only written together with the JSON report, so `createResultJson` must be `true` as well.
-- `ignoreConfiguration`: A set of configuration names (as printed in the analysis results, e.g. `compile`, `testCompile`) whose dependencies are excluded from the DepClean results.
+- `ignoreConfiguration`: A set of Gradle configuration names whose dependencies are excluded from the DepClean results. For example, `compileClasspath` or `testCompileClasspath`. The legacy names `compile` and `testCompile` are also accepted.
 - `ignoreDependency`: A set of dependencies that should be ignored by the plugin during the analysis and considered as used dependencies. Each entry must match a coordinate exactly as printed in the analysis results, i.e. `group:name:version:configuration`.
 
 ### Looking for Contributors
