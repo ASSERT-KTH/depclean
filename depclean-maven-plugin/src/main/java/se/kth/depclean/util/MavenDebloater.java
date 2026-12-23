@@ -152,6 +152,10 @@ public class MavenDebloater extends AbstractDebloater<Dependency> {
     return coordinate.getGroupId().equals(artifact.getGroupId())
         && coordinate.getDependencyId().equals(artifact.getArtifactId())
         && coordinate.getVersion().equals(artifact.getVersion())
+        && coordinate.getArtifactType().equals(artifact.getType())
+        && coordinate
+            .getClassifier()
+            .equals(artifact.hasClassifier() ? artifact.getClassifier() : "")
         && Objects.equals(coordinate.getScope(), artifact.getScope())
         && Objects.equals(coordinate.getFile(), artifact.getFile());
   }

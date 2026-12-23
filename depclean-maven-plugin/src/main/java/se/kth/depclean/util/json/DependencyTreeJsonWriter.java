@@ -84,7 +84,7 @@ public final class DependencyTreeJsonWriter {
     String ga = artifact.getGroupId() + ":" + artifact.getArtifactId();
     String gav = ga + ":" + artifact.getBaseVersion();
     String canonical = canonicalForm(artifact) + ":" + artifact.getScope();
-    DependencyAnalysisInfo info = analysis.getDependencyInfo(gav);
+    DependencyAnalysisInfo info = analysis.getDependencyInfo(parent == null ? gav : canonical);
     if (info == null) {
       // not a dependency the analysis knows
       return;

@@ -17,7 +17,8 @@ import se.kth.depclean.core.model.Dependency;
 /** Gradle's resolved configurations represented as the dependency graph used by depclean-core. */
 public final class GradleDependencyGraph implements DependencyGraph {
 
-  private record Module(String group, String name, String version) {}
+  private record Module(
+      String group, String name, String version, String type, String classifier) {}
 
   private final Map<Module, Dependency> compileDependencies = new HashMap<>();
   private final Dependency project;
@@ -41,7 +42,7 @@ public final class GradleDependencyGraph implements DependencyGraph {
     for (int i = 0; i < dependencies.size(); i++) {
       JsonObject item = dependencies.get(i).getAsJsonObject();
       Dependency dependency = dependency(item);
-      String id = dependency.toString();
+      String id = dependency.artifactKey();
       byId.put(id, dependency);
       all.add(dependency);
       String category = item.get("category").getAsString();
@@ -178,14 +179,14 @@ public final class GradleDependencyGraph implements DependencyGraph {
     children.entrySet().stream()
         .sorted(
             java.util.Map.Entry.comparingByKey(
-                java.util.Comparator.comparing(Dependency::toString)))
+                java.util.Comparator.comparing(Dependency::artifactKey)))
         .forEach(entry ->
             entry.getValue().stream()
-                .sorted(java.util.Comparator.comparing(Dependency::toString))
+                .sorted(java.util.Comparator.comparing(Dependency::artifactKey))
                 .forEach(child -> {
                   JsonObject edge = new JsonObject();
-                  edge.addProperty("parent", entry.getKey().toString());
-                  edge.addProperty("child", child.toString());
+                  edge.addProperty("parent", entry.getKey().artifactKey());
+                  edge.addProperty("child", child.artifactKey());
                   edges.add(edge);
                 }));
     snapshot.add("edges", edges);
@@ -194,7 +195,7 @@ public final class GradleDependencyGraph implements DependencyGraph {
   private void addDependencies(JsonArray result, Set<Dependency> dependencies, String category) {
     for (Dependency dependency :
         dependencies.stream()
-            .sorted(java.util.Comparator.comparing(Dependency::toString))
+            .sorted(java.util.Comparator.comparing(Dependency::artifactKey))
             .toList()) {
       JsonObject item = new JsonObject();
       writeDependency(item, dependency);
@@ -208,6 +209,8 @@ public final class GradleDependencyGraph implements DependencyGraph {
     json.addProperty("name", dependency.getDependencyId());
     json.addProperty("version", dependency.getVersion());
     json.addProperty("scope", dependency.getScope());
+    json.addProperty("artifactType", dependency.getArtifactType());
+    json.addProperty("classifier", dependency.getClassifier());
     json.addProperty(
         "file", dependency.getFile() == null ? null : dependency.getFile().getAbsolutePath());
   }
@@ -222,7 +225,9 @@ public final class GradleDependencyGraph implements DependencyGraph {
         json.has("scope") && !json.get("scope").isJsonNull()
             ? json.get("scope").getAsString()
             : null,
-        file == null ? null : new java.io.File(file));
+        file == null ? null : new java.io.File(file),
+        json.get("artifactType").getAsString(),
+        json.get("classifier").getAsString());
   }
 
   private Set<Dependency> addArtifacts(
@@ -230,13 +235,25 @@ public final class GradleDependencyGraph implements DependencyGraph {
     Set<Dependency> result = new HashSet<>();
     for (ResolvedArtifact artifact : node.getModuleArtifacts()) {
       var id = artifact.getModuleVersion().getId();
-      Module module = new Module(id.getGroup(), artifact.getName(), id.getVersion());
+      Module module =
+          new Module(
+              id.getGroup(),
+              artifact.getName(),
+              id.getVersion(),
+              artifact.getType(),
+              java.util.Objects.toString(artifact.getClassifier(), ""));
       // Main classpaths are visited first. A test classpath also contains the main dependencies.
       Dependency dependency = "testCompile".equals(scope) ? compileDependencies.get(module) : null;
       if (dependency == null) {
         dependency =
             new Dependency(
-                module.group(), module.name(), module.version(), scope, artifact.getFile());
+                module.group(),
+                module.name(),
+                module.version(),
+                scope,
+                artifact.getFile(),
+                module.type(),
+                module.classifier());
         if ("compile".equals(scope)) {
           compileDependencies.putIfAbsent(module, dependency);
         }

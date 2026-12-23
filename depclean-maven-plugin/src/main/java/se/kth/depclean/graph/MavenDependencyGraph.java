@@ -153,7 +153,10 @@ public class MavenDependencyGraph implements DependencyGraph {
           project.getArtifacts().stream()
               .filter(artifact ->
                   artifact.getGroupId().equals(d.getGroupId())
-                      && artifact.getArtifactId().equals(d.getDependencyId()))
+                      && artifact.getArtifactId().equals(d.getDependencyId())
+                      && artifact.getType().equals(d.getArtifactType())
+                      && d.getClassifier()
+                          .equals(artifact.hasClassifier() ? artifact.getClassifier() : ""))
               .findFirst()
               .ifPresent(artifact -> {
                 if (artifact.getVersion().equals(d.getVersion())) {
@@ -194,7 +197,9 @@ public class MavenDependencyGraph implements DependencyGraph {
         artifact.getArtifactId(),
         artifact.getVersion(),
         artifact.getScope(),
-        artifact.getFile());
+        artifact.getFile(),
+        artifact.getType(),
+        artifact.getClassifier());
   }
 
   private Optional<Dependency> findDepCleanDependency(
@@ -220,7 +225,14 @@ public class MavenDependencyGraph implements DependencyGraph {
         && dependencyCoordinate
             .getDependencyId()
             .toLowerCase(Locale.ROOT)
-            .equals(interpolate(dependency.getArtifactId()).toLowerCase(Locale.ROOT));
+            .equals(interpolate(dependency.getArtifactId()).toLowerCase(Locale.ROOT))
+        && dependencyCoordinate.getArtifactType().equals(interpolate(dependency.getType()))
+        && dependencyCoordinate
+            .getClassifier()
+            .equals(
+                dependency.getClassifier() == null
+                    ? ("test-jar".equals(dependency.getType()) ? "tests" : "")
+                    : interpolate(dependency.getClassifier()));
   }
 
   /**
