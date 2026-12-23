@@ -129,7 +129,7 @@ jobs:
         run: |
           "$MVN" -version
           "$MVN" -ntp -f .github/smoke/java8/pom.xml \
-            package se.kth.castor:depclean-maven-plugin:${{ steps.version.outputs.version }}:depclean \
+            test-compile se.kth.castor:depclean-maven-plugin:${{ steps.version.outputs.version }}:depclean \
             se.kth.castor:depclean-maven-plugin:${{ steps.version.outputs.version }}:report \
             | tee /tmp/depclean-smoke.log
           # Maven 4 prefixes the plugin's stdout with "[INFO] [stdout] ", hence substring matches
