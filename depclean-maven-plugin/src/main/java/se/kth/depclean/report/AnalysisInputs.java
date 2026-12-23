@@ -18,7 +18,9 @@
 package se.kth.depclean.report;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,20 +28,15 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.apache.maven.artifact.Artifact;
 import org.apache.maven.project.MavenProject;
+import se.kth.depclean.wrapper.MavenDependencyManager;
 
-/**
- * Fingerprints what a DepClean analysis is computed from: the POM, the compiled class files and the
- * coordinates of the resolved dependencies. Two runs over identical inputs yield the same
- * fingerprint, so a stored snapshot can be trusted whenever the fingerprint still matches, even if
- * the class files were recompiled in between (a forked lifecycle does that on some platforms) and
- * therefore carry newer timestamps. The resolved coordinates matter because dependency versions can
- * also come from a parent POM, an activated settings profile or a command line property, none of
- * which changes this project's POM.
- */
+/** Tracks analysis inputs by content so identical recompilations can reuse the report. */
 public final class AnalysisInputs {
 
   private AnalysisInputs() {}
@@ -87,10 +84,42 @@ public final class AnalysisInputs {
         .collect(Collectors.toList());
   }
 
+  /** Fingerprints source imports, resources, processors, class roots and resolved artifacts. */
+  public static String fingerprint(
+      MavenProject project, MavenDependencyManager manager, boolean ignoreTests)
+      throws IOException {
+    List<Path> directories = new ArrayList<>(manager.getOutputDirectories());
+    directories.addAll(manager.getSourceDirectories());
+    directories.addAll(new java.util.TreeSet<>(manager.getResourcesDirectories()));
+    if (!ignoreTests) {
+      directories.addAll(manager.getTestOutputDirectories());
+      directories.addAll(manager.getTestDirectories());
+      directories.addAll(new java.util.TreeSet<>(manager.getTestResourcesDirectories()));
+    }
+    List<String> inputs = new ArrayList<>(manager.collectUsedClassesFromProcessors());
+    List<Path> reactorOutputs = new ArrayList<>();
+    for (Artifact artifact : project.getArtifacts()) {
+      String id = artifact.getId() + ":" + artifact.getScope();
+      java.io.File file = artifact.getFile();
+      if (file != null && file.isFile()) {
+        MessageDigest content = sha256();
+        updateFile(content, file.toPath());
+        id += ":" + hex(content.digest());
+      } else if (file != null && file.isDirectory()) {
+        reactorOutputs.add(file.toPath());
+        id += ":" + file;
+      }
+      inputs.add(id);
+    }
+    Collections.sort(reactorOutputs);
+    directories.addAll(reactorOutputs);
+    return fingerprint(project.getFile().toPath(), directories, inputs);
+  }
+
   /**
-   * Computes the SHA-256 fingerprint of the POM, of every {@code .class} file under the given
-   * directories and of the given resolved dependency coordinates. Missing directories and an empty
-   * coordinate list contribute nothing.
+   * Computes the SHA-256 fingerprint of the POM, of Java sources, XML resources and class files
+   * under the given directories and of the given resolved dependency coordinates. Missing
+   * directories and an empty coordinate list contribute nothing.
    *
    * @param pom the project POM
    * @param classDirectories the compiled main and test class directories
@@ -102,16 +131,18 @@ public final class AnalysisInputs {
       Path pom, Collection<Path> classDirectories, Collection<String> resolvedCoordinates)
       throws IOException {
     MessageDigest digest = sha256();
-    digest.update(Files.readAllBytes(pom));
+    updateFile(digest, pom);
     for (Path directory : classDirectories) {
       if (!Files.isDirectory(directory)) {
         continue;
       }
-      for (Path file : classFiles(directory)) {
+      digest.update(directory.toString().getBytes(StandardCharsets.UTF_8));
+      digest.update((byte) 0);
+      for (Path file : analysisFiles(directory)) {
         // The relative path makes renames and moves visible, not just content changes
         digest.update(directory.relativize(file).toString().getBytes(StandardCharsets.UTF_8));
         digest.update((byte) 0);
-        digest.update(Files.readAllBytes(file));
+        updateFile(digest, file);
       }
     }
     // Sorted, so that a different iteration order of the dependency graph does not invalidate a
@@ -123,17 +154,37 @@ public final class AnalysisInputs {
     return hex(digest.digest());
   }
 
+  private static void updateFile(MessageDigest digest, Path file) throws IOException {
+    digest.update(ByteBuffer.allocate(Long.BYTES).putLong(Files.size(file)).array());
+    try (InputStream in = Files.newInputStream(file)) {
+      byte[] buffer = new byte[8192];
+      int count;
+      while ((count = in.read(buffer)) != -1) {
+        digest.update(buffer, 0, count);
+      }
+    }
+  }
+
   @SuppressWarnings("java:S6204") // Stream.toList() is Java 16+, the plugin targets Java 8
-  private static List<Path> classFiles(Path directory) throws IOException {
+  private static List<Path> analysisFiles(Path directory) throws IOException {
     try (Stream<Path> files = Files.walk(directory)) {
       return files
           .filter(Files::isRegularFile)
-          .filter(path -> path.getFileName().toString().endsWith(".class"))
+          .filter(path -> isInput(path))
           .sorted()
           .collect(Collectors.toList());
     } catch (UncheckedIOException e) {
       throw e.getCause();
     }
+  }
+
+  private static boolean isInput(Path path) {
+    String name = path.getFileName().toString();
+    return name.endsWith(".java")
+        || name.endsWith(".class")
+        || name.endsWith(".xml")
+        || name.endsWith(".imports")
+        || path.toString().replace('\\', '/').contains("/META-INF/services/");
   }
 
   private static MessageDigest sha256() {

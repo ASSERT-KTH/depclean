@@ -177,10 +177,12 @@ public class DepCleanMojo extends AbstractMojo {
 
   @Override
   public final void execute() throws MojoExecutionException {
+    MavenDependencyManager manager =
+        new MavenDependencyManager(getLog(), project, session, dependencyGraphBuilder);
     try {
       ProjectDependencyAnalysis analysis =
           new DepCleanManager(
-                  new MavenDependencyManager(getLog(), project, session, dependencyGraphBuilder),
+                  manager,
                   AnalysisOptions.builder()
                       .skipDepClean(skipDepClean)
                       .ignoreTests(ignoreTests)
@@ -198,7 +200,7 @@ public class DepCleanMojo extends AbstractMojo {
                       .build())
               .execute();
       if (analysis != null) {
-        writeSnapshot(analysis);
+        writeSnapshot(analysis, manager);
       }
     } catch (AnalysisFailureException | IOException e) {
       throw new MojoExecutionException(e.getMessage(), e);
@@ -206,17 +208,11 @@ public class DepCleanMojo extends AbstractMojo {
   }
 
   /** Persists the result so that {@code depclean:report} can reuse it instead of re-analyzing. */
-  private void writeSnapshot(ProjectDependencyAnalysis analysis) throws IOException {
+  private void writeSnapshot(ProjectDependencyAnalysis analysis, MavenDependencyManager manager)
+      throws IOException {
     AnalysisSnapshotFile snapshotFile =
         new AnalysisSnapshotFile(Paths.get(project.getBuild().getDirectory()));
-    String inputsFingerprint =
-        AnalysisInputs.fingerprint(
-            project.getFile().toPath(),
-            AnalysisInputs.classDirectories(
-                Paths.get(project.getBuild().getOutputDirectory()),
-                Paths.get(project.getBuild().getTestOutputDirectory()),
-                ignoreTests),
-            AnalysisInputs.resolvedCoordinates(project));
+    String inputsFingerprint = AnalysisInputs.fingerprint(project, manager, ignoreTests);
     snapshotFile.write(
         AnalysisSnapshot.from(
             analysis,

@@ -37,6 +37,24 @@ class AnalysisInputsTest {
   }
 
   @Test
+  void tracksNonBytecodeInputsAndRootChanges() throws IOException {
+    for (String name :
+        List.of(
+            "App.java",
+            "beans.xml",
+            "META-INF/services/example.Service",
+            "AutoConfiguration.imports")) {
+      Path input = write(classes.resolve(name), "before");
+      String original = fingerprint();
+      write(input, "after");
+      assertThat(fingerprint()).as(name).isNotEqualTo(original);
+    }
+    String before = fingerprint();
+    Files.move(classes.resolve("Foo.class"), testClasses.resolve("Foo.class"));
+    assertThat(fingerprint()).isNotEqualTo(before);
+  }
+
+  @Test
   void isStableAcrossRuns() throws IOException {
     assertThat(fingerprint()).isEqualTo(fingerprint()).hasSize(64).matches("[0-9a-f]+");
   }

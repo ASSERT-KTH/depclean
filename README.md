@@ -175,7 +175,7 @@ The `report` goal renders the analysis as a page of the Maven site (`target/site
 </reporting>
 ```
 
-Then run `mvn site`. The goal forks `test-compile`, so the project does not need to be built first. If `depclean:depclean` already ran in the same build (for example `mvn verify site`) with the same settings, its result is reused instead of running the analysis again, as long as the POM, the compiled classes and the resolved dependency coordinates still match the fingerprint it stored. Recompiling identical sources does not invalidate it; neither does upgrading a dependency that is already resolved, only those whose coordinates change.
+Then run `mvn site`. The goal forks `test-compile`, so the project does not need to be built first. If `depclean:depclean` already ran in the same build (for example `mvn verify site`) with the same settings, its result is reused instead of running the analysis again, provided the POM, source imports, resources, processor declarations, compiled classes and resolved dependency contents still match. Recompiling identical inputs can reuse the result. Replacing a SNAPSHOT JAR with different contents invalidates it.
 
 The report can also be generated on its own, in which case it is written to `target/reports/depclean.html`:
 
