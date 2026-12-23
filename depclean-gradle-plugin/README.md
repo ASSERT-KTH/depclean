@@ -2,7 +2,11 @@
 
 Use DepClean to see which libraries your Java project uses and which ones may be removable. It leaves your build files unchanged.
 
-## Install from source
+![Gradle demo](../.img/demo-gradle.gif)
+
+The demo runs the plugin on a [small app](../.github/demo-gradle) and is re-recorded on every release.
+
+### Prototype Stage
 
 Build with JDK 21 or 25 from the repository root. The plugin targets Java 17. Gradle TestKit runs against the current checkout.
 

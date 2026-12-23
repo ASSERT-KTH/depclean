@@ -70,17 +70,16 @@ Configure the `pom.xml` file of your Maven project to use DepClean as part of th
 </plugin>
 ```
 
-Or you can run DepClean directly from the command line (the project needs to be compiled first, including its test classes):
+Or you can run DepClean directly from the command line. It analyzes the compiled classes, so let Maven compile the project in the same call. `test-compile` is the earliest phase that also compiles the tests: DepClean checks test dependencies too, and after a plain `compile` a test-only dependency such as JUnit would be reported as unused.
 
 ```bash
 cd {PATH_TO_MAVEN_PROJECT}
-mvn test-compile
-mvn se.kth.castor:depclean-maven-plugin:2.4.1:depclean
+mvn test-compile se.kth.castor:depclean-maven-plugin:2.4.1:depclean
 ```
 
 The examples above use the latest release published to [Maven Central](https://central.sonatype.com/artifact/se.kth.castor/depclean-maven-plugin). To try the latest snapshot instead, [build from source](#installing-and-building-from-source).
 
-Let's see an example of running DepClean in the project [Apache Commons Numbers](https://github.com/apache/commons-numbers/tree/master/commons-numbers-examples/examples-jmh)!
+The demo below adds the plugin to the build of a [small app](.github/demo) that declares Jackson, Commons Lang and Guava but never uses Guava. On `mvn verify`, DepClean finds the unused dependency, writes a debloated POM and exports the analysis as JSON, and with `-DfailIfUnusedDirect=true` it fails the build. The demo is re-recorded from the current plugin on every release. See the [Gradle plugin](#gradle-plugin) for the Gradle version.
 
 ![Demo](.img/demo.gif)
 
@@ -222,6 +221,8 @@ Review the proposed changes and test runtime paths that static analysis cannot s
 Build the plugin locally and apply it to your Java project using the [Gradle setup and configuration guide](depclean-gradle-plugin/README.md). Run `./gradlew debloat` for analysis or `./gradlew depcleanReport` for a read-only HTML report in `build/reports/depclean.html`. The plugin requires Java 17 or newer.
 
 Gradle also accepts `ignoreConfiguration` for filtering classpaths and `project` for selecting the target project. The guide lists legacy aliases and the mapping between classpaths and report scopes.
+
+![Gradle demo](.img/demo-gradle.gif)
 
 ## Installing and building from source
 
