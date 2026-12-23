@@ -19,6 +19,13 @@ cd depclean
 
 This is close to what CI runs (`./mvnw clean verify`) and executes unit tests, integration tests, and Checkstyle.
 
+### Checking core compatibility
+
+Run `./mvnw -ntp -Pcheck-api -pl depclean-core -am verify` to compare the core JAR with
+2.4.1. Override the reference release with `-Dapi.baseline=X.Y.Z`. Binary incompatibilities
+fail verification. Review source changes in `depclean-core/target/japicmp/japicmp.html`.
+Normal builds also check that dependency resolution satisfies transitive version requirements.
+
 ### Gradle plugin
 
 Gradle TestKit loads this checkout via `withPluginClasspath()`. Install the matching core first, then build the Gradle plugin. Use `publishToMavenLocal` only to try it in another project.
@@ -57,6 +64,8 @@ Releases are published to Maven Central through the [Central Publisher Portal](h
 The version is carried not only by the Maven POMs but also by the Gradle plugin and the READMEs. `scripts/set-version.sh <version>` updates all of them at once, and CI fails if any of them drifts from `pom.xml` (`scripts/set-version.sh --check`). Never bump versions by hand. The one exception is the root `README.md`: it documents the plugin as consumed from Maven Central, so it always shows the latest *release* and is not touched by `-SNAPSHOT` bumps (the Gradle plugin README does follow the snapshot, for local installation).
 
 From a clean `master` checkout synced with upstream, run **`scripts/release.sh release X.Y.Z`** with an authenticated GitHub CLI. Leave the command running in a dedicated checkout. Review and merge the release PR, then approve the Deploy jobs in the `release` environment. The script watches the dispatched run, waits for Maven Central, publishes the draft GitHub release and opens the next patch snapshot PR. Review that PR separately.
+
+The coordinator stops if master moves before dispatch or the release tag differs from the checkout at finish. For manual dispatch, supply the reviewed full commit SHA as `expectedSha`. Inspect intervening commits before retrying.
 
 For a preview, append `--dry-run`. Run `scripts/test-release.sh` to exercise the coordinator with simulated Git, GitHub, builds and Central.
 

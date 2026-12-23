@@ -94,7 +94,8 @@ For a manual deployment after merge, run \`scripts/release.sh publish $v\`."
 }
 
 cmd_publish() {
-  local v=$1 run_id url
+  local v=$1 run_id url expected
+  expected=$(git rev-parse HEAD)
   require_clean_master
   [[ "$(pom_version)" == "$v" ]] || die "master pom.xml is at $(pom_version), not $v; merge the release PR first"
   local tags
@@ -103,7 +104,7 @@ cmd_publish() {
   info "dispatching Deploy on $REPO master for $v"
   run_id=$(run gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
     "repos/$REPO/actions/workflows/deploy.yml/dispatches" \
-    -f ref=master -f "inputs[newVersion]=$v" --jq .workflow_run_id)
+    -f ref=master -f "inputs[expectedSha]=$expected" -f "inputs[newVersion]=$v" --jq .workflow_run_id)
   if [[ $DRY_RUN -eq 1 ]]; then
     echo "$run_id"
     return
@@ -125,7 +126,7 @@ cmd_finish() {
   info "waiting for $v on Maven Central"
   local i
   for ((i = 0; i < 60; i++)); do
-    curl -fsIL "$CENTRAL_BASE/$v/depclean-maven-plugin-$v.pom" -o /dev/null && break
+    curl --connect-timeout 10 --max-time 30 -fsIL "$CENTRAL_BASE/$v/depclean-maven-plugin-$v.pom" -o /dev/null && break
     [[ $DRY_RUN -eq 0 ]] || break
     sleep 60
   done
@@ -138,6 +139,11 @@ cmd_finish() {
   run git merge --ff-only FETCH_HEAD
 
   [[ "$DRY_RUN" == 1 || "$(pom_version)" == "$v" ]] || die "master is no longer at $v"
+  if [[ $DRY_RUN == 0 ]]; then
+    git fetch --quiet "$REPO_URL" "refs/tags/$v"
+    [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$(git rev-parse HEAD)" ]] \
+      || die "release tag $v does not match master"
+  fi
   info "publishing draft GitHub release $v"
   run gh release edit "$v" --repo "$REPO" --draft=false --latest
   next=$(next_snapshot "$v")
@@ -154,7 +160,7 @@ cmd_finish() {
 # ---------------------------------------------------------------------------
 
 cmd_release() {
-  local v=$1 state
+  local v=$1 state merged
   cmd_prepare "$v"
   info "waiting for the release PR to be reviewed and merged"
   if [[ $DRY_RUN == 1 ]]; then
@@ -173,6 +179,8 @@ cmd_release() {
   git switch master
   git fetch --quiet "$REPO_URL" master
   git merge --ff-only FETCH_HEAD
+  merged=$(gh pr view "$pr_url" --json mergeCommit --jq .mergeCommit.oid)
+  [[ "$(git rev-parse HEAD)" == "$merged" ]] || die "master has moved beyond the release PR ($merged)"
   cmd_publish "$v"
   cmd_finish "$v"
 }

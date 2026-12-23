@@ -5,6 +5,7 @@ on:
       - master
     paths:
       - README.md
+      - depclean-gradle-plugin/README.md
       - .img/**
       - docs/**
       - .github/workflows/pages.yml
@@ -25,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # README.md is the single source of the site content; docs/ only holds the Jekyll config.
+      # Stage both guides directly from the repository READMEs.
       - name: Assemble site sources
         env:
           BLOB_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}
@@ -35,9 +36,11 @@ jobs:
           # Pages does not serve dot-directories, so .img/ ships as img/
           cp -r .img _pages/img
           { printf -- '---\nlayout: default\n---\n\n'; cat README.md; } > _pages/index.md
-          sed -i 's#\.img/#img/#g' _pages/index.md
+          { printf -- '---\nlayout: default\n---\n\n'; cat depclean-gradle-plugin/README.md; } > _pages/gradle.md
+          sed -i 's#\.img/#img/#g; s#](depclean-gradle-plugin/README.md)#](gradle.html)#g' _pages/index.md
+          sed -i 's|](../README.md#|](index.html#|g; s|](../|](|g; s|\.img/|img/|g' _pages/gradle.md
           # Relative links to repository files (LICENSE.md, CONTRIBUTING.md, ...) only resolve on GitHub
-          perl -pi -e 's{\]\((?!https?://|#|img/|mailto:)([^)\s]+)\)}{]($ENV{BLOB_URL}/$1)}g' _pages/index.md
+          perl -pi -e 's{\]\((?!https?://|#|img/|mailto:|(?:gradle|index)\.html)([^)\s]+)\)}{]($ENV{BLOB_URL}/$1)}g' _pages/*.md
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

@@ -9,20 +9,27 @@ import org.gradle.testkit.runner.TaskOutcome
 import org.apache.commons.io.FileUtils
 import groovy.json.JsonSlurper
 import spock.lang.Specification
+import spock.lang.TempDir
 
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS
 import static org.gradle.testkit.runner.TaskOutcome.UP_TO_DATE
 
 class DepCleanGradleFT extends Specification {
 
-    File emptyProjectFile = new File("src/test/resources-fts/empty_project")
+    @TempDir
+    File fixtures
+
+    def setup() {
+        FileUtils.copyDirectory(new File("src/test/resources-fts"), fixtures, { File file ->
+            !(file.name in [".gradle", "build", "userHome", "originalOutputFile.txt", "debloated-dependencies.gradle"])
+        } as FileFilter)
+    }
 
     def "Test that the DepClean gradle plugin runs on an empty project"() {
         given:
-        def project = ProjectBuilder.builder().withProjectDir(emptyProjectFile).build()
+        File emptyProjectFile = new File("$fixtures/empty_project")
 
         when:
-        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
         // No compiled classes exist: debloat must succeed gracefully instead of
         // crashing with "build/classes does not exist" (issue #218)
         BuildResult debloatResult = createRunner(emptyProjectFile, "debloat")
@@ -35,17 +42,13 @@ class DepCleanGradleFT extends Specification {
         }
     }
 
-    String projectPath1 = "src/test/resources-fts/all_dependencies_unused"
-    File allDependenciesUnused = new File(projectPath1)
-    File originalOutputFile1 = new File(projectPath1 + "/originalOutputFile.txt")
-    File expectedOutputFile1 = new File(projectPath1 + "/expectedOutputFile.txt")
-
     def "Test that depclean gradle plugin runs on a project which has only unused dependencies"() {
         given:
-        def project = ProjectBuilder.builder().withProjectDir(allDependenciesUnused).build()
+        String projectPath1 = "$fixtures/all_dependencies_unused"
+        File allDependenciesUnused = new File(projectPath1)
+        File expectedOutputFile1 = new File(projectPath1 + "/expectedOutputFile.txt")
 
         when:
-        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
         BuildResult buildResult = createRunner(allDependenciesUnused, "build")
         BuildResult debloatResult = createRunner(allDependenciesUnused, "debloat")
 
@@ -53,22 +56,16 @@ class DepCleanGradleFT extends Specification {
         assert checkTaskOutcome(buildResult.task(":build").getOutcome())
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
-        originalOutputFile1.write(debloatResult.getOutput())
-        assert compareOutputs(expectedOutputFile1, originalOutputFile1)
-        FileUtils.forceDelete(new File(projectPath1 + "/build"))
+        assert compareOutputs(expectedOutputFile1, debloatResult.output)
     }
-
-    String projectPath2 = "src/test/resources-fts/all_dependencies_used"
-    File allDependenciesUsed = new File(projectPath2)
-    File originalOutputFile2 = new File(projectPath2 + "/originalOutputFile.txt")
-    File expectedOutputFile2 = new File(projectPath2 + "/expectedOutputFile.txt")
 
     def "Test that depclean gradle plugin runs on a project which has only used dependencies"() {
         given:
-        def project = ProjectBuilder.builder().withProjectDir(allDependenciesUsed).build()
+        String projectPath2 = "$fixtures/all_dependencies_used"
+        File allDependenciesUsed = new File(projectPath2)
+        File expectedOutputFile2 = new File(projectPath2 + "/expectedOutputFile.txt")
 
         when:
-        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
         BuildResult buildResult = createRunner(allDependenciesUsed, "build")
         BuildResult debloatResult = createRunner(allDependenciesUsed, "debloat")
 
@@ -76,21 +73,16 @@ class DepCleanGradleFT extends Specification {
         assert checkTaskOutcome(buildResult.task(":build").getOutcome())
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
-        originalOutputFile2.write(debloatResult.getOutput())
-        assert compareOutputs(expectedOutputFile2, originalOutputFile2)
-        FileUtils.forceDelete(new File(projectPath2 + "/build"))
+        assert compareOutputs(expectedOutputFile2, debloatResult.output)
     }
-
-    String projectPath3 = "src/test/resources-fts/debloated_dependencies.gradle_is_correct"
-    File debloatedDependenciesIsCorrect = new File(projectPath3)
-    File generatedDebloatedDependenciesDotGradle = new File(projectPath3 + "/debloated-dependencies.gradle");
 
     def "Test that the DepClean creates a proper debloated-dependencies.gradle file"() {
         given:
-        def project = ProjectBuilder.builder().withProjectDir(debloatedDependenciesIsCorrect).build()
+        String projectPath3 = "$fixtures/debloated_dependencies.gradle_is_correct"
+        File debloatedDependenciesIsCorrect = new File(projectPath3)
+        File generatedDebloatedDependenciesDotGradle = new File(projectPath3 + "/debloated-dependencies.gradle");
 
         when:
-        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
         BuildResult buildResult = createRunner(debloatedDependenciesIsCorrect, "build")
         BuildResult debloatResult = createRunner(debloatedDependenciesIsCorrect, "debloat")
 
@@ -101,20 +93,16 @@ class DepCleanGradleFT extends Specification {
         assert generatedDebloatedDependenciesDotGradle.text.contains("implementation('com.fasterxml.jackson.core:jackson-core:2.22.4')")
         assert !generatedDebloatedDependenciesDotGradle.text.contains('jackson-databind')
         assert !generatedDebloatedDependenciesDotGradle.text.contains('mapstruct')
-        FileUtils.forceDelete(new File(projectPath3 + "/build"))
     }
-
-    String projectPath4 = "src/test/resources-fts/json_should_be_correct"
-    File json_should_be_correct = new File(projectPath4)
-    File generatedResultDotJson = new File(projectPath4 + "/build/depclean-results.json");
-    File generatedClassUsageCsv = new File(projectPath4 + "/build/class-usage.csv");
 
     def "Test that the depclean creates a proper results.json file"() {
         given:
-        def project = ProjectBuilder.builder().withProjectDir(json_should_be_correct).build()
+        String projectPath4 = "$fixtures/json_should_be_correct"
+        File json_should_be_correct = new File(projectPath4)
+        File generatedResultDotJson = new File(projectPath4 + "/build/depclean-results.json");
+        File generatedClassUsageCsv = new File(projectPath4 + "/build/class-usage.csv");
 
         when:
-        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
         BuildResult buildResult = createRunner(json_should_be_correct, "testClasses")
         BuildResult debloatResult = createRunner(json_should_be_correct, "debloat")
 
@@ -156,15 +144,12 @@ class DepCleanGradleFT extends Specification {
         assert edges.any { it ==~ /(org\.)?UseCommonsCodec,org\.apache\.commons\.codec\.Charsets,commons-codec:commons-codec:1\.23\.0/ }
     }
 
-    String projectPath5 = "src/test/resources-fts/multi_project"
-    File multiProject = new File(projectPath5)
-
     def "Test that the analysis of a project does not leak into the next one"() {
         given:
-        def project = ProjectBuilder.builder().withProjectDir(multiProject).build()
+        String projectPath5 = "$fixtures/multi_project"
+        File multiProject = new File(projectPath5)
 
         when:
-        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
         BuildResult buildResult = createRunner(multiProject, "build")
         // Only the root task, which analyzes the root project and then its subprojects, so that the
         // assertions below cannot be satisfied by the report of the subproject's own task.
@@ -182,25 +167,15 @@ class DepCleanGradleFT extends Specification {
         String subprojectReport = output.substring(output.indexOf("Analyzing subproject:"))
         assert subprojectReport.contains("POTENTIALLY UNUSED DIRECT DEPENDENCIES [1]")
         assert subprojectReport.contains("com.fasterxml.jackson.core:jackson-databind:2.22.4")
-
-        cleanup:
-        FileUtils.forceDelete(new File(projectPath5 + "/build"))
-        FileUtils.forceDelete(new File(projectPath5 + "/unused-subproject/build"))
-        FileUtils.forceDelete(new File(projectPath5 + "/.gradle"))
-        FileUtils.forceDelete(new File(projectPath5 + "/userHome"))
     }
-
-    String projectPath6 = "src/test/resources-fts/xml_config_classes_used"
-    File xmlConfigClassesUsed = new File(projectPath6)
-    File originalOutputFile6 = new File(projectPath6 + "/originalOutputFile.txt")
-    File expectedOutputFile6 = new File(projectPath6 + "/expectedOutputFile.txt")
 
     def "Test that a dependency only referenced in a Spring XML configuration is considered used"() {
         given:
-        def project = ProjectBuilder.builder().withProjectDir(xmlConfigClassesUsed).build()
+        String projectPath6 = "$fixtures/xml_config_classes_used"
+        File xmlConfigClassesUsed = new File(projectPath6)
+        File expectedOutputFile6 = new File(projectPath6 + "/expectedOutputFile.txt")
 
         when:
-        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
         BuildResult buildResult = createRunner(xmlConfigClassesUsed, "build")
         BuildResult debloatResult = createRunner(xmlConfigClassesUsed, "debloat")
 
@@ -208,22 +183,16 @@ class DepCleanGradleFT extends Specification {
         assert checkTaskOutcome(buildResult.task(":build").getOutcome())
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
-        originalOutputFile6.write(debloatResult.getOutput())
-        assert compareOutputs(expectedOutputFile6, originalOutputFile6)
-        FileUtils.forceDelete(new File(projectPath6 + "/build"))
+        assert compareOutputs(expectedOutputFile6, debloatResult.output)
     }
-
-    String projectPath7 = "src/test/resources-fts/ignored_dependency_excludes_transitives"
-    File ignoredDependencyExcludesTransitives = new File(projectPath7)
-    File originalOutputFile7 = new File(projectPath7 + "/originalOutputFile.txt")
-    File expectedOutputFile7 = new File(projectPath7 + "/expectedOutputFile.txt")
 
     def "Test that ignoring a direct dependency also ignores the dependencies it induces"() {
         given:
-        def project = ProjectBuilder.builder().withProjectDir(ignoredDependencyExcludesTransitives).build()
+        String projectPath7 = "$fixtures/ignored_dependency_excludes_transitives"
+        File ignoredDependencyExcludesTransitives = new File(projectPath7)
+        File expectedOutputFile7 = new File(projectPath7 + "/expectedOutputFile.txt")
 
         when:
-        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
         BuildResult buildResult = createRunner(ignoredDependencyExcludesTransitives, "build")
         BuildResult debloatResult = createRunner(ignoredDependencyExcludesTransitives, "debloat")
 
@@ -231,9 +200,7 @@ class DepCleanGradleFT extends Specification {
         assert checkTaskOutcome(buildResult.task(":build").getOutcome())
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
-        originalOutputFile7.write(debloatResult.getOutput())
-        assert compareOutputs(expectedOutputFile7, originalOutputFile7)
-        FileUtils.forceDelete(new File(projectPath7 + "/build"))
+        assert compareOutputs(expectedOutputFile7, debloatResult.output)
     }
 
     def "read-only report escapes project names and ignores failure and write options"() {
@@ -282,6 +249,30 @@ class DepCleanGradleFT extends Specification {
         dir.deleteDir()
     }
 
+    def "keeps distinct compile and runtime declarations for the same module"() {
+        given:
+        def used = new DebloatedDependency(new Dependency("example", "lib", "1", "compile", null), [] as Set)
+        def names = ["compileOnly", "runtimeOnly"] as Set
+
+        expect:
+        GradleDependencyManager.dependenciesBlock([used] as Set, ["example:lib": names]).readLines() ==
+            ["dependencies {", "    compileOnly('example:lib:1')", "    runtimeOnly('example:lib:1')", "}"]
+    }
+
+    def "unresolved dependencies fail analysis instead of producing a partial report"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.plugins.apply("java")
+        project.dependencies.add("implementation", "example:unavailable:1")
+
+        when:
+        new GradleDependencyManager(project, [project.configurations.compileClasspath] as Set)
+
+        then:
+        def failure = thrown(org.gradle.api.GradleException)
+        failure.message.contains("compileClasspath")
+    }
+
     def "generated Gradle dependencies exclude unused children in stable order"() {
         given:
         def root = new Dependency("example", "lib", "1", "testCompile", null)
@@ -289,7 +280,7 @@ class DepCleanGradleFT extends Specification {
         def used = new DebloatedDependency(root, children as Set)
 
         expect:
-        GradleDependencyManager.dependenciesBlock([used] as Set) == """dependencies {
+        GradleDependencyManager.dependenciesBlock([used] as Set, [:]) == """dependencies {
     testImplementation('example:lib:1') {
         exclude group: 'example', module: 'a'
         exclude group: 'example', module: 'z'
@@ -372,9 +363,9 @@ class DepCleanGradleFT extends Specification {
         return result
     }
 
-    private static boolean compareOutputs(File expectedOutputFile, File originalOutputFile) {
+    private static boolean compareOutputs(File expectedOutputFile, String output) {
         List<String> expected = expectedOutputFile.readLines().collect { it.trim() }
-        List<String> actual = originalOutputFile.readLines().collect { it.trim() }
+        List<String> actual = output.readLines().collect { it.trim() }
         int titleIndex = actual.findIndexOf { it.startsWith("D E P C L E A N   A N A L Y S I S   R E S U L T S") }
         assert titleIndex > 0 : "DepClean analysis header was missing from output"
         assert actual[titleIndex - 1] == "-------------------------------------------------------"
