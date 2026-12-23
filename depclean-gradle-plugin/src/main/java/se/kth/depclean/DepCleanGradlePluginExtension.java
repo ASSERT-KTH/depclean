@@ -9,7 +9,9 @@ import org.jspecify.annotations.Nullable;
 public class DepCleanGradlePluginExtension {
 
   /** Creates an extension with all optional reports and failure checks disabled. */
-  public DepCleanGradlePluginExtension() {}
+  public DepCleanGradlePluginExtension() {
+    // Field initializers define the defaults before the build script runs.
+  }
 
   /** The Gradle project to analyze. */
   @Nullable public Project project = null;

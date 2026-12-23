@@ -36,6 +36,7 @@ import se.kth.depclean.utils.DependencyUtils;
 
 /** Gradle-specific inputs and outputs for the dependency-manager-neutral analysis. */
 final class GradleDependencyManager implements DependencyManagerWrapper {
+  private static final String UNKNOWN = "unknown";
 
   private final Logger logger;
   private final boolean createClassUsageCsv;
@@ -225,28 +226,31 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         if (!file.isFile() || !file.getName().endsWith(".jar")) {
           continue;
         }
-        try (JarFile jar = new JarFile(file)) {
-          java.util.jar.JarEntry service =
-              jar.getJarEntry("META-INF/services/javax.annotation.processing.Processor");
-          if (service == null) {
-            continue;
-          }
-          try (BufferedReader reader =
-              new BufferedReader(
-                  new java.io.InputStreamReader(
-                      jar.getInputStream(service), StandardCharsets.UTF_8))) {
-            reader
-                .lines()
-                .map(line -> line.split("#", 2)[0].trim())
-                .filter(line -> !line.isEmpty())
-                .forEach(result::add);
-          }
-        }
+        readProcessorClasses(file, result);
       }
     } catch (IOException e) {
       logger.warn("Could not read annotation processor declarations: {}", e.getMessage());
     }
     return Collections.unmodifiableSet(result);
+  }
+
+  private static void readProcessorClasses(File file, Set<String> result) throws IOException {
+    try (JarFile jar = new JarFile(file)) {
+      java.util.jar.JarEntry service =
+          jar.getJarEntry("META-INF/services/javax.annotation.processing.Processor");
+      if (service == null) {
+        return;
+      }
+      try (BufferedReader reader =
+          new BufferedReader(
+              new java.io.InputStreamReader(jar.getInputStream(service), StandardCharsets.UTF_8))) {
+        reader
+            .lines()
+            .map(line -> line.split("#", 2)[0].trim())
+            .filter(line -> !line.isEmpty())
+            .forEach(result::add);
+      }
+    }
   }
 
   @Override
@@ -276,40 +280,48 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         dependencies.stream()
             .sorted(java.util.Comparator.comparing(Dependency::toString))
             .toList()) {
-      String fallback =
-          dependency.getScope() != null
-                  && dependency.getScope().toLowerCase(java.util.Locale.ROOT).contains("test")
-              ? "testImplementation"
-              : "implementation";
+      String fallback = defaultConfiguration(dependency);
       String module = dependency.getGroupId() + ":" + dependency.getDependencyId();
       for (String configuration : declarations.getOrDefault(module, Set.of(fallback))) {
-        text.append("    ")
-            .append(
-                configuration.matches("[a-zA-Z][a-zA-Z0-9_]*")
-                    ? configuration
-                    : "'" + quote(configuration) + "'")
-            .append("('")
-            .append(quote(notation(dependency)))
-            .append("')");
-        if (!dependency.getExclusions().isEmpty()) {
-          text.append(" {\n");
-          for (Dependency excluded :
-              dependency.getExclusions().stream()
-                  .sorted(java.util.Comparator.comparing(Dependency::toString))
-                  .toList()) {
-            text.append("        exclude group: '")
-                .append(quote(excluded.getGroupId()))
-                .append("', module: '")
-                .append(quote(excluded.getDependencyId()))
-                .append("'\n");
-          }
-          text.append("    }");
-        }
+        appendDependency(text, dependency, configuration);
         text.append('\n');
       }
     }
     text.append("}\n");
     return text.toString();
+  }
+
+  private static String defaultConfiguration(Dependency dependency) {
+    String scope = dependency.getScope();
+    return scope != null && scope.toLowerCase(java.util.Locale.ROOT).contains("test")
+        ? "testImplementation"
+        : "implementation";
+  }
+
+  private static void appendDependency(
+      StringBuilder text, DebloatedDependency dependency, String configuration) {
+    text.append("    ")
+        .append(
+            configuration.matches("[a-zA-Z]\\w*")
+                ? configuration
+                : "'" + quote(configuration) + "'")
+        .append("('")
+        .append(quote(notation(dependency)))
+        .append("')");
+    if (!dependency.getExclusions().isEmpty()) {
+      text.append(" {\n");
+      for (Dependency excluded :
+          dependency.getExclusions().stream()
+              .sorted(java.util.Comparator.comparing(Dependency::toString))
+              .toList()) {
+        text.append("        exclude group: '")
+            .append(quote(excluded.getGroupId()))
+            .append("', module: '")
+            .append(quote(excluded.getDependencyId()))
+            .append("'\n");
+      }
+      text.append("    }");
+    }
   }
 
   @Override
@@ -404,11 +416,11 @@ final class GradleDependencyManager implements DependencyManagerWrapper {
         .name("size")
         .value(root.getSize())
         .name("type")
-        .value("unknown")
+        .value(UNKNOWN)
         .name("status")
-        .value("unknown")
+        .value(UNKNOWN)
         .name("parent")
-        .value("unknown")
+        .value(UNKNOWN)
         .name("typeCount")
         .value(0)
         .name("usedTypeCount")
