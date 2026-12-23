@@ -31,18 +31,10 @@
 
     <build>
         <plugins>
-            <!-- depclean:depclean runs at package and leaves target/depclean-analysis.json behind -->
             <plugin>
                 <groupId>se.kth.castor</groupId>
                 <artifactId>depclean-maven-plugin</artifactId>
                 <version>${project.version}</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>depclean</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>
