@@ -1,0 +1,31 @@
+name: Documentation links
+on:
+  pull_request:
+    paths:
+      - '**/*.md'
+      - '.img/**'
+      - '.github/workflows/links.yml'
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check repository links and heading anchors
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --include-fragments '*.md' 'depclean-*/README.md'
+      - name: Check external links on scheduled and manual runs
+        if: github.event_name != 'pull_request'
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --max-retries 2 --timeout 20 '*.md' 'depclean-*/README.md'

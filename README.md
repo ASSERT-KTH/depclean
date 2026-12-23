@@ -2,7 +2,7 @@
 
 [![build](https://github.com/ASSERT-KTH/depclean/actions/workflows/build.yml/badge.svg?branch=master&event=push)](https://github.com/ASSERT-KTH/depclean/actions/workflows/build.yml?query=branch%3Amaster+event%3Apush)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Maven Central](https://img.shields.io/maven-central/v/se.kth.castor/depclean-core.svg)](https://search.maven.org/search?q=g:se.kth.castor%20AND%20a:depclean*)
+[![Maven Central](https://img.shields.io/maven-central/v/se.kth.castor/depclean-core.svg)](https://central.sonatype.com/artifact/se.kth.castor/depclean-core)
 [![Licence](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 [![codecov](https://codecov.io/gh/ASSERT-KTH/depclean/graph/badge.svg?token=X0XE6R72OD)](https://codecov.io/gh/ASSERT-KTH/depclean)
 
