@@ -1,8 +1,10 @@
 package se.kth.depclean.core.model;
 
+import com.google.common.base.Suppliers;
 import com.google.common.collect.ImmutableSet;
 import java.io.File;
 import java.util.Objects;
+import java.util.function.Supplier;
 import org.apache.commons.io.FileUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -18,7 +20,7 @@ public class Dependency {
   @Nullable private final File file;
   @NonNull private final Long size;
 
-  @NonNull private final Iterable<ClassName> relatedClasses;
+  private final Supplier<Iterable<ClassName>> relatedClasses;
 
   /**
    * Creates a dependency.
@@ -40,7 +42,7 @@ public class Dependency {
     this.version = version;
     this.scope = scope;
     this.file = file;
-    this.relatedClasses = findRelatedClasses();
+    this.relatedClasses = Suppliers.memoize(this::findRelatedClasses);
     this.size = calculateSize(file);
   }
 
@@ -102,7 +104,7 @@ public class Dependency {
 
   @NonNull
   public Iterable<ClassName> getRelatedClasses() {
-    return relatedClasses;
+    return relatedClasses.get();
   }
 
   @Override
