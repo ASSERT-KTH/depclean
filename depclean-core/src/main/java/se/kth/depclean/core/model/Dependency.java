@@ -42,7 +42,8 @@ public class Dependency {
     this.dependencyId = dependencyId;
     this.version = version;
     this.scope = scope;
-    this.coordinateHash = Objects.hash(groupId, dependencyId, version, scope);
+    // Keep the historical hash to preserve iteration order in generated dependency lists.
+    this.coordinateHash = Objects.hash(groupId, dependencyId, version);
     this.file = file;
     this.relatedClasses = Suppliers.memoize(this::findRelatedClasses);
     this.size = calculateSize(file);
