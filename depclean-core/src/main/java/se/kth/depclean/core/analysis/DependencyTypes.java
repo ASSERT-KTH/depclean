@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 import se.kth.depclean.core.model.ClassName;
 
 /** Classes provided by a dependency and the subset used by the project. */
+@SuppressWarnings("java:S6206") // Records require Java 16 and this module targets Java 8.
 public final class DependencyTypes {
 
   private final Set<ClassName> allTypes;
