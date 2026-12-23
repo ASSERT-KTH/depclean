@@ -4,14 +4,14 @@
 #
 #   scripts/set-version.sh <version>          set <version> everywhere (X.Y.Z or X.Y.Z-SNAPSHOT)
 #   scripts/set-version.sh --check            fail if any location disagrees with the root pom.xml
-#   scripts/set-version.sh --readme-only <v>  update only README.md (used by the Deploy workflow)
+#   scripts/set-version.sh --readme-only <v>  update only the Maven plugin README
 #
 # The root pom.xml is the single source of truth. The Maven modules are handled by
 # versions:set; everything else (Gradle plugin, READMEs) is a literal
 # string that this script keeps in sync. Every substitution is anchored on a DepClean
 # coordinate so unrelated versions (e.g. jcabi-manifests 2.2.0) are never touched.
 #
-# Exception: the root README.md documents the plugin as consumed from Maven Central, so
+# Exception: the Maven plugin README documents the plugin as consumed from Maven Central, so
 # it carries the latest RELEASE and is left alone when the pom moves to a -SNAPSHOT;
 # --check then only requires it to be a single, consistent release version.
 set -euo pipefail
@@ -27,7 +27,7 @@ pom_version() {
   ./mvnw -ntp -q help:evaluate -Dexpression=project.version -DforceStdout
 }
 
-README=README.md
+README=depclean-maven-plugin/README.md
 
 # Files where <version> is on the line right after <artifactId>depclean-maven-plugin</artifactId>
 MAVEN_XML_FILES=(
