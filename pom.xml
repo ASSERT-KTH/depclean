@@ -239,9 +239,8 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven-surefire-plugin.version}</version>
         <configuration>
-          <excludes>
-            <exclude>**/resources/**/*.java</exclude>
-          </excludes>
+          <!-- Keep diagnostics from malformed input tests alongside the test reports. -->
+          <redirectTestOutputToFile>true</redirectTestOutputToFile>
         </configuration>
       </plugin>
 
