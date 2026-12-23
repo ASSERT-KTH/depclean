@@ -43,19 +43,20 @@ public final class DepCleanGradleAction {
                     .snapshot())
             .getAsJsonObject();
     snapshot.addProperty("skipDepClean", extension.isSkipDepClean());
-    snapshot.addProperty("ignoreTest", extension.isIgnoreTest());
+    snapshot.addProperty("ignoreTest", extension.isIgnoreTests());
     snapshot.addProperty("failIfUnusedDirect", extension.isFailIfUnusedDirect());
     snapshot.addProperty("failIfUnusedTransitive", extension.isFailIfUnusedTransitive());
-    snapshot.addProperty("failIfUnusedInherited", extension.isFailIfUnusedInherited());
+    snapshot.addProperty("failIfUnusedInheritedDirect", extension.isFailIfUnusedInheritedDirect());
+    snapshot.addProperty(
+        "failIfUnusedInheritedTransitive", extension.isFailIfUnusedInheritedTransitive());
+    snapshot.addProperty("forkJvm", extension.isForkJvm());
+    snapshot.addProperty("includeTypeLists", extension.isIncludeTypeLists());
+    snapshot.addProperty("createCallGraphCsv", extension.isCreateCallGraphCsv());
     snapshot.addProperty("createBuildDebloated", extension.isCreateBuildDebloated());
     snapshot.addProperty("createResultJson", extension.isCreateResultJson());
     snapshot.addProperty("createClassUsageCsv", extension.isCreateClassUsageCsv());
-    addStrings(
-        snapshot,
-        "ignoreDependency",
-        extension.getIgnoreDependency() == null
-            ? Collections.emptySet()
-            : extension.getIgnoreDependency());
+    addStrings(snapshot, "ignoreDependency", extension.getIgnoreDependencies());
+    addStrings(snapshot, "ignoreScopes", extension.getIgnoreScopes());
     return snapshot.toString();
   }
 
@@ -68,7 +69,6 @@ public final class DepCleanGradleAction {
     boolean ignoreTest = snapshot.get("ignoreTest").getAsBoolean();
     boolean failDirect = snapshot.get("failIfUnusedDirect").getAsBoolean();
     boolean failTransitive = snapshot.get("failIfUnusedTransitive").getAsBoolean();
-    boolean failInherited = snapshot.get("failIfUnusedInherited").getAsBoolean();
     boolean createDebloated = snapshot.get("createBuildDebloated").getAsBoolean();
     boolean createJson = snapshot.get("createResultJson").getAsBoolean();
     boolean createCsv = snapshot.get("createClassUsageCsv").getAsBoolean();
@@ -77,15 +77,17 @@ public final class DepCleanGradleAction {
               new GradleDependencyManager(serialized, logger),
               false,
               ignoreTest,
-              Collections.emptySet(),
+              stringSet(snapshot, "ignoreScopes"),
               stringSet(snapshot, "ignoreDependency"),
               failDirect,
               failTransitive,
-              failInherited,
-              failInherited,
+              snapshot.get("failIfUnusedInheritedDirect").getAsBoolean(),
+              snapshot.get("failIfUnusedInheritedTransitive").getAsBoolean(),
               createDebloated,
               createJson,
-              createCsv)
+              snapshot.get("createCallGraphCsv").getAsBoolean(),
+              snapshot.get("includeTypeLists").getAsBoolean(),
+              snapshot.get("forkJvm").getAsBoolean())
           .execute();
       if (createJson && createCsv) {
         java.nio.file.Path buildDirectory =
@@ -93,8 +95,12 @@ public final class DepCleanGradleAction {
         java.nio.file.Path callGraph = buildDirectory.resolve("depclean-callgraph.csv");
         java.nio.file.Path legacyCallGraph = buildDirectory.resolve("class-usage.csv");
         if (Files.exists(callGraph)) {
-          String csv = Files.readString(callGraph).replace("TargetDependency", "Dependency");
-          Files.writeString(legacyCallGraph, csv);
+          try (var reader = Files.newBufferedReader(callGraph);
+              var writer = Files.newBufferedWriter(legacyCallGraph)) {
+            reader.readLine();
+            writer.write("OriginClass,TargetClass,Dependency\n");
+            reader.transferTo(writer);
+          }
         }
       }
     } catch (AnalysisFailureException | IOException e) {

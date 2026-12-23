@@ -29,5 +29,7 @@ tasks.withType(JavaCompile).configureEach {
 
 depclean {
     createResultJson = true
+    includeTypeLists = true
+    forkJvm = true
     createClassUsageCsv = true
 }

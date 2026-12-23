@@ -69,9 +69,11 @@ public class DepCleanGradlePlugin implements Plugin<Project> {
     if (extension.isCreateResultJson()) {
       task.getAnalysisOutputs()
           .from(project.getLayout().getBuildDirectory().file("depclean-results.json"));
-      if (extension.isCreateClassUsageCsv()) {
+      if (extension.isCreateCallGraphCsv()) {
         task.getAnalysisOutputs()
             .from(project.getLayout().getBuildDirectory().file("depclean-callgraph.csv"));
+      }
+      if (extension.isCreateClassUsageCsv()) {
         task.getAnalysisOutputs()
             .from(project.getLayout().getBuildDirectory().file("class-usage.csv"));
       }

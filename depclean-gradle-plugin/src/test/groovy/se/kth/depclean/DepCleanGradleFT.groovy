@@ -126,11 +126,18 @@ class DepCleanGradleFT extends Specification {
         assert report.children.every { !it.containsKey("omitted") }
         assert report.children.find { it.artifactId == "commons-codec" }.usage.mainClasses == ["org.UseCommonsCodec"]
 
+        def testOnly = report.children.find { it.artifactId == "commons-io" }
+        assert testOnly.usedOnlyByTests
+        assert testOnly.usage.testClasses == ["org.TargetDependencyExample"]
+        assert testOnly.usedTypes.contains("org.apache.commons.io.FileUtils")
+        assert testOnly.allTypes.size() == testOnly.typeCount
+
         and: "the class-usage CSV lists each edge once, under the dependency owning its target"
         List<String> lines = generatedClassUsageCsv.readLines()
         assert lines[0] == "OriginClass,TargetClass,Dependency"
         List<String> edges = lines.drop(1)
-        assert !edges.isEmpty()
+        assert edges.any { it.contains("TargetDependencyExample,org.apache.commons.io.FileUtils,") }
+        assert new File(json_should_be_correct, "build/depclean-callgraph.csv").readLines().drop(1) == edges
         assert edges.every { it.split(",").length == 3 }
         assert edges.size() == edges.toSet().size()
         // JDK classes belong to no dependency, so they never appear as targets
@@ -218,6 +225,30 @@ class DepCleanGradleFT extends Specification {
         originalOutputFile7.write(debloatResult.getOutput())
         assert compareOutputs(expectedOutputFile7, originalOutputFile7)
         FileUtils.forceDelete(new File(projectPath7 + "/build"))
+    }
+
+    def "Gradle keeps legacy options while supporting separate inherited failure policies"() {
+        given:
+        def extension = new DepCleanGradlePluginExtension()
+        extension.ignoreDependency = ["old"]
+        extension.ignoreDependencies = ["new"]
+        extension.ignoreTest = true
+        extension.createClassUsageCsv = true
+        extension.failIfUnusedInheritedDirect = true
+
+        expect:
+        extension.getIgnoreDependencies() == ["old", "new"] as Set
+        extension.isIgnoreTests()
+        extension.isCreateCallGraphCsv()
+        extension.isFailIfUnusedInheritedDirect()
+        !extension.isFailIfUnusedInheritedTransitive()
+
+        when:
+        extension.failIfUnusedInherited = true
+
+        then:
+        extension.isFailIfUnusedInheritedDirect()
+        extension.isFailIfUnusedInheritedTransitive()
     }
 
     private static BuildResult createRunner(File project, String argument) {
