@@ -73,6 +73,11 @@ The coordinator stops if master moves before dispatch or the release tag differs
 
 For a preview, append `--dry-run`. Run `scripts/test-release.sh` to exercise the coordinator with simulated Git, GitHub, builds and Central.
 
+The default release requires both Plugin Portal credentials before Maven publication.
+For a deliberate Maven-only release, pass `--maven-only` to `release` or to both `publish` and `finish`.
+The coordinator waits up to 24 hours for review. It checks Maven Central and the Gradle plugin marker
+before promoting the draft. Rerunning `finish` from clean master reuses an open snapshot PR.
+
 For manual recovery, inspect Actions and the release tag before resuming. Use `prepare X.Y.Z` to create the version PR, `publish X.Y.Z` after syncing the merged commit to local master, or `finish X.Y.Z` after a successful deployment. If deployment failed after publishing to Central, resolve the remaining steps before finishing. Never redeploy a published version.
 
 The workflow needs these repository secrets:
@@ -83,7 +88,7 @@ The workflow needs these repository secrets:
 | `CENTRAL_TOKEN_PASSWORD` | Password part of the Central Portal user token |
 | `GPG_PRIVATE_KEY` | Private key used to sign the artifacts |
 | `GPG_PASSPHRASE` | Passphrase of that key |
-| `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET` | Optional Plugin Portal credentials. Without both, Gradle publication is skipped. |
+| `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET` | Required for combined releases. |
 
 Central no longer accepts a Sonatype account password for publishing, so the token has to be regenerated from the Portal when it is rotated or revoked.
 
