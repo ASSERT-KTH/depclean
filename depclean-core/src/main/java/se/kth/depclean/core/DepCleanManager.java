@@ -36,7 +36,6 @@ public class DepCleanManager {
 
   private final DependencyManagerWrapper dependencyManager;
   private final boolean skipDepClean;
-  private final boolean ignoreTests;
   private final Set<String> ignoreScopes;
   private final Set<String> ignoreDependencies;
   private final boolean failIfUnusedDirect;
@@ -148,9 +147,10 @@ public class DepCleanManager {
       boolean forkJvm) {
     this.dependencyManager = dependencyManager;
     this.skipDepClean = skipDepClean;
-    this.ignoreTests = ignoreTests;
-    // Defensive copy: buildProjectContext() adds the "test" scope when tests are ignored
     this.ignoreScopes = new HashSet<>(ignoreScopes);
+    if (ignoreTests) {
+      this.ignoreScopes.add("test");
+    }
     this.ignoreDependencies = ignoreDependencies;
     this.failIfUnusedDirect = failIfUnusedDirect;
     this.failIfUnusedTransitive = failIfUnusedTransitive;
@@ -266,11 +266,7 @@ public class DepCleanManager {
   }
 
   private ProjectContext buildProjectContext() {
-    // Resolved once: building the graph lists the classes of every dependency
     final DependencyGraph dependencyGraph = dependencyManager.dependencyGraph();
-    if (ignoreTests) {
-      ignoreScopes.add("test");
-    }
 
     // Classes that the main code uses without referencing them in its bytecode: the annotation
     // processors of the build, the imports of the sources (which also cover what the compiler
@@ -299,12 +295,12 @@ public class DepCleanManager {
 
     // The same for the tests
     final Set<ClassName> extraTestClasses = new HashSet<>();
-    addExtraClasses(
-        importedClasses(dependencyManager.getTestDirectories()),
-        ExtraClassSource.IMPORT,
-        extraTestClasses,
-        extraClassSources);
-    if (!ignoreTests) {
+    if (!ignoreScopes.contains("test")) {
+      addExtraClasses(
+          importedClasses(dependencyManager.getTestDirectories()),
+          ExtraClassSource.IMPORT,
+          extraTestClasses,
+          extraClassSources);
       addExtraClasses(
           xmlReferencedClasses(dependencyManager.getTestResourcesDirectories()),
           ExtraClassSource.XML_RESOURCE,

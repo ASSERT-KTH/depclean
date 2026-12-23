@@ -171,7 +171,7 @@ class DeepUsageAnalysisTest {
             ImmutableSet.of(new Scope("test")),
             Collections.emptySet(),
             Collections.emptySet(),
-            Collections.emptySet());
+            ImmutableSet.of(new ClassName("assertions.Check")));
 
     ProjectDependencyAnalysis analysis = new DefaultProjectDependencyAnalyzer().analyze(context);
 
