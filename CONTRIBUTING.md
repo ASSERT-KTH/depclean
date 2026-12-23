@@ -19,6 +19,13 @@ cd depclean
 
 This is close to what CI runs (`./mvnw clean verify`) and executes unit tests, integration tests, and Checkstyle.
 
+### Checking core compatibility
+
+Run `./mvnw -ntp -Pcheck-api -pl depclean-core -am verify` to compare the core JAR with
+2.4.1. Override the reference release with `-Dapi.baseline=X.Y.Z`. Binary incompatibilities
+fail verification. Review source changes in `depclean-core/target/japicmp/japicmp.html`.
+Normal builds also check that dependency resolution satisfies transitive version requirements.
+
 ### Gradle plugin
 
 Gradle TestKit loads this checkout via `withPluginClasspath()`. Install the matching core first, then build the Gradle plugin. Use `publishToMavenLocal` only to try it in another project.
