@@ -160,6 +160,9 @@ jobs:
           distribution: "temurin"
           cache: "maven"
 
+      - name: Test release coordination
+        run: scripts/test-release.sh
+
       - name: "Check version references"
         run: scripts/set-version.sh --check
 
