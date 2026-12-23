@@ -140,7 +140,8 @@ public class MavenDependencyGraph implements DependencyGraph {
     final Set<Dependency> visibleDependencies =
         dependencyArtifacts.stream().map(this::toDepCleanDependency).collect(Collectors.toSet());
     visibleDependencies.removeAll(this.directDependencies);
-    return ImmutableSet.copyOf(visibleDependencies);
+    // Graph nodes may have no file. Analyze the corresponding JARs resolved by Maven.
+    return allDependencies.stream().filter(visibleDependencies::contains).collect(toImmutableSet());
   }
 
   @Override
