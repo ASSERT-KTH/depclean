@@ -56,7 +56,8 @@ public class DepCleanReportMojoIT {
   }
 
   @MavenTest
-  @MavenGoal("package")
+  @MavenGoal("test-compile")
+  @MavenGoal("depclean:depclean")
   @MavenGoal("depclean:report")
   void report_reuses_analysis(MavenExecutionResult result) throws IOException {
     assertThatStdout(result)

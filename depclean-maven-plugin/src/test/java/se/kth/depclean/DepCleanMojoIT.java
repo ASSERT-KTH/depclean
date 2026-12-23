@@ -5,6 +5,7 @@ import static com.soebes.itf.extension.assertj.MavenITAssertions.assertThat;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.soebes.itf.jupiter.extension.MavenGoal;
 import com.soebes.itf.jupiter.extension.MavenJupiterExtension;
 import com.soebes.itf.jupiter.extension.MavenTest;
 import com.soebes.itf.jupiter.maven.MavenExecutionResult;
@@ -73,6 +74,8 @@ public class DepCleanMojoIT {
   }
 
   @MavenTest
+  @MavenGoal("test-compile")
+  @MavenGoal("depclean:depclean")
   void empty_project(MavenExecutionResult result) {
     log.trace("Test that DepClean runs in an empty Maven project");
     assertThat(result).isSuccessful(); // should pass

@@ -20,13 +20,6 @@
         <groupId>se.kth.castor</groupId>
         <artifactId>depclean-maven-plugin</artifactId>
         <version>${project.version}</version>
-        <executions>
-          <execution>
-            <goals>
-              <goal>depclean</goal>
-            </goals>
-          </execution>
-        </executions>
       </plugin>
     </plugins>
   </build>
