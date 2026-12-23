@@ -71,35 +71,9 @@ For contributor JDK requirements, see [building from source](#installing-and-bui
 
 ## Usage
 
-Configure the `pom.xml` file of your Maven project to use DepClean as part of the build:
+Follow the [Maven plugin guide](depclean-maven-plugin/README.md) to run DepClean once or add it to your build. With the plugin configured, run `mvn test-compile depclean:depclean` to include dependencies used only by tests. For Gradle, see the [Gradle plugin guide](depclean-gradle-plugin/README.md).
 
-```xml
-<plugin>
-  <groupId>se.kth.castor</groupId>
-  <artifactId>depclean-maven-plugin</artifactId>
-  <version>2.4.1</version>
-  <executions>
-    <execution>
-      <goals>
-        <goal>depclean</goal>
-      </goals>
-    </execution>
-  </executions>
-</plugin>
-```
-
-Or you can run DepClean directly from the command line. It analyzes the compiled classes, so let Maven compile the project in the same call. `test-compile` is the earliest phase that also compiles the tests: DepClean checks test dependencies too, and after a plain `compile` a test-only dependency such as JUnit would be reported as unused.
-
-```bash
-cd {PATH_TO_MAVEN_PROJECT}
-mvn test-compile se.kth.castor:depclean-maven-plugin:2.4.1:depclean
-```
-
-The examples above use the latest release published to [Maven Central](https://central.sonatype.com/artifact/se.kth.castor/depclean-maven-plugin). To try the latest snapshot instead, [build from source](#installing-and-building-from-source).
-
-The demo below adds the plugin to the build of a [small app](.github/demo) that declares Jackson, Commons Lang and Guava but never uses Guava. On `mvn verify`, DepClean finds the unused dependency, writes a debloated POM and exports the analysis as JSON, and with `-DfailIfUnusedDirect=true` it fails the build. The demo is re-recorded from the current plugin on every release. See the [Gradle plugin](#gradle-plugin) for the Gradle version.
-
-![Demo](.img/demo.gif)
+![Maven demo](.img/demo.gif)
 
 ## Optional Parameters
 
@@ -123,34 +97,7 @@ Both plugins default to `false` for switches and empty sets for filters. Configu
 | `failIfUnusedInheritedDirect` | Fail on unused direct dependencies inherited from a parent or convention. |
 | `failIfUnusedInheritedTransitive` | Fail on unused transitive dependencies introduced by inherited dependencies. |
 
-You can integrate DepClean in your CI/CD pipeline.
-For example, if you want to fail the build in the presence of unused direct dependencies, while ignoring all the dependency scopes except the
-`compile`, use the following plugin configuration.
-
-```xml
-<plugin>
-  <groupId>se.kth.castor</groupId>
-  <artifactId>depclean-maven-plugin</artifactId>
-  <version>2.4.1</version>
-  <executions>
-    <execution>
-      <goals>
-        <goal>depclean</goal>
-      </goals>
-      <configuration>
-        <failIfUnusedDirect>true</failIfUnusedDirect>
-        <ignoreScopes>provided,test,runtime,system,import</ignoreScopes>
-      </configuration>
-    </execution>
-  </executions>
-</plugin>
-```
-
-Of course, it is also possible to execute DepClean with parameters directly from the command line. The previous example can be executed directly as follows:
-
-```bash
-mvn se.kth.castor:depclean-maven-plugin:2.4.1:depclean -DfailIfUnusedDirect=true -DignoreScopes=provided,test,runtime,system,import
-```
+See the [Maven configuration example](depclean-maven-plugin/README.md#configuration) for a build that fails on unused direct dependencies in compile scope.
 
 ### The JSON result
 
@@ -166,36 +113,7 @@ Every `depclean` run also leaves a machine-readable summary of the analysis in `
 
 ## Maven Site report
 
-The `report` goal renders the analysis as a page of the Maven site (`target/site/depclean.html`), listed in the "Project Reports" section. It shows a summary per category (used and potentially unused × direct, transitive, inherited direct, inherited transitive, plus the dependencies excluded through `ignoreDependencies`), a table per category with coordinates, scope, size and notes, the dependencies only the tests use, the aggregators (dependencies without classes of their own, such as Spring Boot starters) with how much of what they bring is used, and, for each used dependency, why it is used and the classes the project uses from it. Note that dependencies removed through `ignoreScopes` (and the test-scope dependencies when `ignoreTests` is true) are counted as used, exactly as in the `depclean` goal. The report is read-only: it never writes `pom-debloated.xml` or fails the build.
-
-```xml
-<reporting>
-  <plugins>
-    <plugin>
-      <groupId>se.kth.castor</groupId>
-      <artifactId>depclean-maven-plugin</artifactId>
-      <version>2.4.1</version>
-      <reportSets>
-        <reportSet>
-          <reports>
-            <report>report</report>
-          </reports>
-        </reportSet>
-      </reportSets>
-    </plugin>
-  </plugins>
-</reporting>
-```
-
-Then run `mvn site`. The goal forks `test-compile`, so the project does not need to be built first. If `depclean:depclean` already ran in the same build (for example `mvn verify site`) with the same settings, its result is reused instead of running the analysis again, provided the POM, source imports, resources, processor declarations, compiled classes and resolved dependency contents still match. Recompiling identical inputs can reuse the result. Replacing a SNAPSHOT JAR with different contents invalidates it.
-
-The report can also be generated on its own, in which case it is written to `target/reports/depclean.html`:
-
-```bash
-mvn se.kth.castor:depclean-maven-plugin:2.4.1:report
-```
-
-The report is built on Doxia 2 and therefore needs `maven-site-plugin` 3.20.0 or newer. Maven 3.9 still defaults to 3.12.1, so pin a recent version in `<build><pluginManagement>`; Maven 4 defaults to a compatible version. With an older site plugin the DepClean page itself can still appear, but its Doxia 2 classes clash with the plugin's Doxia and break sibling reports (for example `LinkageError: void org.apache.maven.doxia.sink.Sink.verbatim()`), so the pin matters.
+The [Maven report guide](depclean-maven-plugin/README.md#maven-site-report) covers standalone HTML output, Maven Site configuration and reuse of analysis results.
 
 ## How does DepClean work?
 
