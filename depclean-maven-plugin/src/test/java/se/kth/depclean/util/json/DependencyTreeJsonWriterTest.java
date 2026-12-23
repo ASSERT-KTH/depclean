@@ -76,10 +76,12 @@ class DependencyTreeJsonWriterTest {
     assertEquals("org.foo.bar:foobar:jar:1.0.0-SNAPSHOT:null", root.get("id").getAsString());
     assertEquals("unknown", root.get("parent").getAsString());
     assertTrue(!root.has("scope"));
+    assertFalse(root.has("omitted"));
 
     JsonArray children = root.getAsJsonArray("children");
     assertEquals(2, children.size());
     JsonObject usedLib = children.get(0).getAsJsonObject();
+    assertFalse(usedLib.has("omitted"));
     assertEquals("org.dep:used-lib:jar:1.0:compile", usedLib.get("id").getAsString());
     assertEquals("compile", usedLib.get("scope").getAsString());
     assertEquals("jar", usedLib.get("packaging").getAsString());
