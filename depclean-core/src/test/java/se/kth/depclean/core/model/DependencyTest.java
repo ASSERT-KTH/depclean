@@ -12,6 +12,16 @@ import se.kth.depclean.core.analysis.ProjectContextCreator;
 class DependencyTest {
 
   @Test
+  void resolvesEqualCoordinatesAcrossDifferentFilesAndKeepsScopesDistinct(@TempDir Path dir) {
+    Dependency compile = new Dependency("org.example", "lib", "1", "compile", dir.toFile());
+    Dependency test = new Dependency("org.example", "lib", "1", "test", null);
+    var dependencies = java.util.Set.of(compile, test);
+    assertThat(dependencies)
+        .contains(new Dependency("org.example", "lib", "1", "compile", null), test)
+        .doesNotContain(new Dependency("org.example", "lib", "1", null));
+  }
+
+  @Test
   void listsClassesOnlyOnFirstAccess(@TempDir Path directory) throws IOException {
     Dependency dependency = new Dependency("org.example", "lib", "1", directory.toFile());
     Path file = Files.createFile(directory.resolve("Example.class"));

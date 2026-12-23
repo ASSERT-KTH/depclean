@@ -19,6 +19,7 @@ public class Dependency {
   @Nullable private final String scope;
   @Nullable private final File file;
   @NonNull private final Long size;
+  private final int coordinateHash;
 
   private final Supplier<Iterable<ClassName>> relatedClasses;
 
@@ -41,6 +42,7 @@ public class Dependency {
     this.dependencyId = dependencyId;
     this.version = version;
     this.scope = scope;
+    this.coordinateHash = Objects.hash(groupId, dependencyId, version, scope);
     this.file = file;
     this.relatedClasses = Suppliers.memoize(this::findRelatedClasses);
     this.size = calculateSize(file);
@@ -155,6 +157,6 @@ public class Dependency {
 
   @Override
   public int hashCode() {
-    return Objects.hash(groupId, dependencyId, version);
+    return coordinateHash;
   }
 }
