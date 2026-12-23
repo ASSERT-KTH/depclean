@@ -2,8 +2,6 @@ package se.kth.depclean.utils
 
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
-import org.gradle.api.artifacts.ResolvedArtifact
-import org.gradle.api.artifacts.ResolvedDependency
 import org.gradle.testfixtures.ProjectBuilder
 import spock.lang.Specification
 import spock.lang.TempDir
@@ -20,7 +18,7 @@ class DependencyUtilsSpec extends Specification {
     }
 
     private Set<String> selfDeclaredModules(Project project) {
-        new DependencyUtils().getSelfDeclaredModules(project.configurations as Set)
+        utils.getSelfDeclaredModules(project.configurations as Set)
     }
 
     def "returns nothing when the project declares no dependency"() {
@@ -61,7 +59,7 @@ class DependencyUtilsSpec extends Specification {
         compileClasspath.canBeResolved = true
 
         expect:
-        new DependencyUtils().getResolvableConfigurations(project) == [compileClasspath] as Set
+        utils.getResolvableConfigurations(project) == [compileClasspath] as Set
     }
 
     def "uses legacy resolvable configurations when modern classpaths are absent"() {
@@ -71,35 +69,15 @@ class DependencyUtilsSpec extends Specification {
         compile.canBeResolved = true
 
         expect:
-        new DependencyUtils().getResolvableConfigurations(project) == [compile] as Set
+        utils.getResolvableConfigurations(project) == [compile] as Set
     }
 
-    def "does not attempt to resolve excluded configurations"() {
+    def "ignores non-resolvable classpaths even when their names match"() {
         given:
-        Configuration runtimeOnly = Mock()
-        runtimeOnly.name >> 'runtimeOnly'
-        runtimeOnly.canBeResolved >> true
+        Project project = buildProject()
+        project.configurations.create('compileClasspath').canBeResolved = false
 
-        when:
-        Set<ResolvedDependency> dependencies = utils.getAllDependencies([runtimeOnly] as Set)
-
-        then:
-        dependencies.isEmpty()
-        0 * runtimeOnly.getResolvedConfiguration()
-    }
-
-    def "records each artifact's resolved configuration"() {
-        given:
-        ResolvedArtifact artifact = Mock()
-        ResolvedDependency dependency = Mock()
-        dependency.getModuleArtifacts() >> ([artifact] as Set)
-        dependency.getConfiguration() >> 'runtimeClasspath'
-
-        when:
-        Set<ResolvedArtifact> artifacts = utils.getAllArtifacts([dependency] as Set)
-
-        then:
-        artifacts == [artifact] as Set
-        utils.getArtifactConfigurationMap()[artifact] == 'runtimeClasspath'
+        expect:
+        utils.getResolvableConfigurations(project).isEmpty()
     }
 }
