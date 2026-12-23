@@ -16,9 +16,11 @@ case "${0##*/} $*" in
   "git branch "*) echo master ;;
   "git remote "*) echo git@github.com:tester/depclean.git ;;
   "git rev-parse -q "*) exit 1 ;;
+  "git rev-parse FETCH_HEAD^{commit}") echo "${TAG_SHA:-sha}" ;;
   "git rev-parse "*) echo sha ;;
   "gh release view "*) exit 1 ;;
   "gh pr create "*) echo https://github.com/tester/depclean/pull/1 ;;
+  "gh pr view "*mergeCommit*) echo "${MERGED_SHA:-sha}" ;;
   "gh pr view "*) echo "${PR_STATE:-MERGED}" ;;
   "gh api "*) echo "${RUN_ID:-123}" ;;
   "gh run watch "*) exit "${DEPLOY_EXIT:-0}" ;;
@@ -42,7 +44,10 @@ reject() {
 }
 
 reject release 1.2.9-SNAPSHOT
+TAG_SHA=other reject finish 1.2.9
 PR_STATE=CLOSED reject release 1.2.9
+if grep -q 'gh api' "$TRACE"; then exit 1; fi
+MERGED_SHA=other reject release 1.2.9
 if grep -q 'gh api' "$TRACE"; then exit 1; fi
 VERSION=1.2.8 reject publish 1.2.9
 RUN_ID=invalid reject release 1.2.9
@@ -55,6 +60,7 @@ if grep -Eq 'git (switch|push)|gh (api|pr create|release edit)' "$TRACE"; then e
 
 scripts/release.sh release 1.2.9 >output
 grep -q 'gh pr view https://github.com/tester/depclean/pull/1' "$TRACE"
+grep -Fq 'inputs[expectedSha]=sha' "$TRACE"
 grep -q 'gh run watch 123 ' "$TRACE"
 grep -q 'gh release edit 1.2.9 ' "$TRACE"
 grep -q 'set-version.sh 1.2.10-SNAPSHOT' "$TRACE"
