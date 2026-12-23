@@ -11,9 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.ProtectionDomain;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -94,29 +92,33 @@ public final class ForkedAnalysis {
             // The child is gone; there is nothing left to report.
           }
         });
-    errorReader.start();
-    writeInput(
-        process, mainClassDirectories, testClassDirectories, classpath, mainRoots, testRoots);
-    final String graphText = readText(process);
-    errorReader.interrupt();
     try {
+      errorReader.start();
+      writeInput(
+          process, mainClassDirectories, testClassDirectories, classpath, mainRoots, testRoots);
+      final ClassUsageGraph graph;
+      try (BufferedReader reader =
+          new BufferedReader(
+              new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+        graph = readGraph(reader);
+      }
+      final int exitCode = process.waitFor();
       errorReader.join();
+      if (exitCode != 0) {
+        throw new AnalysisFailureException(
+            "The forked analysis failed with exit code " + exitCode + ":\n" + childErrors);
+      }
+      return graph;
+    } catch (IOException e) {
+      throw new AnalysisFailureException("Unable to read the result of the forked analysis", e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new AnalysisFailureException("The forked analysis was interrupted", e);
+    } finally {
+      if (process.isAlive()) {
+        process.destroyForcibly();
+      }
     }
-    final int exitCode;
-    try {
-      exitCode = process.waitFor();
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new AnalysisFailureException("The forked analysis was interrupted", e);
-    }
-    if (exitCode != 0) {
-      throw new AnalysisFailureException(
-          "The forked analysis failed with exit code " + exitCode + ":\n" + childErrors);
-    }
-    return readGraph(graphText);
   }
 
   /**
@@ -166,10 +168,10 @@ public final class ForkedAnalysis {
     final ClassUsageGraph graph =
         new ClassUsageAnalyzer()
             .analyze(mainClassDirectories, testClassDirectories, classpath, mainRoots, testRoots);
-    try (BufferedWriter writer =
-        new BufferedWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8))) {
-      writeGraph(writer, graph);
-    }
+    final BufferedWriter writer =
+        new BufferedWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8));
+    writeGraph(writer, graph);
+    writer.flush();
   }
 
   private static String javaExecutable() {
@@ -254,32 +256,22 @@ public final class ForkedAnalysis {
   }
 
   /** Reads the graph the child wrote on its standard output. */
-  private static String readText(Process process) throws AnalysisFailureException {
-    final StringBuilder text = new StringBuilder();
-    try (BufferedReader reader =
-        new BufferedReader(
-            new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-      String line;
-      while ((line = reader.readLine()) != null) {
-        text.append(line).append('\n');
-      }
-    } catch (IOException e) {
-      throw new AnalysisFailureException("Unable to read the result of the forked analysis", e);
-    }
-    return text.toString();
-  }
-
-  private static ClassUsageGraph readGraph(String text) throws AnalysisFailureException {
+  static ClassUsageGraph readGraph(BufferedReader reader)
+      throws IOException, AnalysisFailureException {
     final Set<String> projectClasses = new LinkedHashSet<>();
     final Set<String> mainEntryPoints = new LinkedHashSet<>();
     final Set<String> entryPoints = new LinkedHashSet<>();
     final Map<String, Set<String>> usagesPerClass = new LinkedHashMap<>();
     final Map<String, Set<String>> serviceProviders = new LinkedHashMap<>();
-    for (String line : text.split("\n")) {
+    String line;
+    while ((line = reader.readLine()) != null) {
       if (line.isEmpty()) {
         continue;
       }
-      final String[] parts = line.split("\t");
+      final String[] parts = line.split("\t", -1);
+      if (parts.length < 2 || parts[1].isEmpty()) {
+        throw new AnalysisFailureException("Malformed analysis output line: " + line);
+      }
       switch (parts[0]) {
         case "P":
           projectClasses.add(parts[1]);
@@ -306,7 +298,9 @@ public final class ForkedAnalysis {
 
   private static Set<String> classes(String[] tabSeparated) {
     final Set<String> names = new LinkedHashSet<>();
-    Collections.addAll(names, Arrays.copyOfRange(tabSeparated, 2, tabSeparated.length));
+    for (int i = 2; i < tabSeparated.length; i++) {
+      names.add(tabSeparated[i]);
+    }
     return names;
   }
 
