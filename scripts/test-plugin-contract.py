@@ -1,4 +1,4 @@
-"""Compare locally installed Maven and Gradle plugins on the same Java sources."""
+"""Exercise locally installed DepClean plugins on equivalent consumer builds."""
 
 import csv
 import json
@@ -10,81 +10,159 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = ET.parse(ROOT / "pom.xml").findtext("{*}version")
+GOAL = f"se.kth.castor:depclean-maven-plugin:{VERSION}:depclean"
+MVN = ROOT / "mvnw"
+GRADLE = ROOT / "depclean-gradle-plugin/gradlew"
 
 
 def reports(directory):
     report = json.loads((directory / "depclean-results.json").read_text())
-    fields = ("typeCount", "usedTypeCount", "usageRatio", "allTypes", "usedTypes",
-              "usedOnlyByTests", "usage")
-    nodes = {node["artifactId"]: {key: node.get(key) for key in fields}
-             for node in report["children"]}
+    fields = ("type", "status", "typeCount", "usedTypeCount", "usageRatio",
+              "allTypes", "usedTypes", "usedOnlyByTests", "usage", "aggregator")
+
+    def nodes(parent):
+        return sorted(((node["id"], {k: node.get(k) for k in fields}, nodes(node))
+                       for node in parent["children"]), key=lambda row: row[0])
+
     with (directory / "depclean-callgraph.csv").open(newline="") as stream:
         reader = csv.reader(stream)
-        header = next(reader)
+        if next(reader) != ["OriginClass", "TargetClass", "TargetDependency"]:
+            raise ValueError("Unexpected call graph header")
         edges = sorted(reader)
-        if header != ["OriginClass", "TargetClass", "TargetDependency"]:
-            raise ValueError(header)
-    return nodes, edges
+    return nodes(report), edges
 
 
 class PluginContract(unittest.TestCase):
-    def test_reports(self):
-        version = ET.parse(ROOT / "pom.xml").findtext("{*}version")
-        with tempfile.TemporaryDirectory() as temp:
-            project = Path(temp)
-            shutil.copytree(ROOT / ".github/smoke/java8", project, dirs_exist_ok=True,
-                            ignore=shutil.ignore_patterns("target", "build", ".gradle"))
-            dependencies = []
-            for dep in ET.parse(project / "pom.xml").findall("{*}dependencies/{*}dependency"):
-                gav = ":".join(dep.findtext("{*}" + k) for k in ("groupId", "artifactId", "version"))
-                dependencies.append(f"    implementation '{gav}'")
-            (project / "settings.gradle").write_text("""
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.project = Path(temp.name)
+        shutil.copytree(ROOT / ".github/smoke/java8", self.project, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("target", "build", ".gradle"))
+        (self.project / "settings.gradle").write_text("""
 pluginManagement { repositories { mavenLocal(); gradlePluginPortal() } }
 rootProject.name = 'java8-smoke'
 """)
-            (project / "build.gradle").write_text(f"""
+
+    def analyze(self, *, expect_failure=False, **options):
+        dependencies = []
+        for dep in ET.parse(self.project / "pom.xml").findall("{*}dependencies/{*}dependency"):
+            gav = ":".join(dep.findtext("{*}" + k) for k in ("groupId", "artifactId", "version"))
+            classifier = dep.findtext("{*}classifier")
+            if classifier:
+                gav += ":" + classifier
+            dependencies.append(f"    implementation '{gav}'")
+        settings = dict(createResultJson=True, includeTypeLists=True, createCallGraphCsv=True)
+        settings.update(options)
+        gradle_options = [f"    {key} = {json.dumps(value)}" for key, value in settings.items()]
+        (self.project / "build.gradle").write_text(f"""
 plugins {{
     id 'java'
-    id 'se.kth.castor.depclean-gradle-plugin' version '{version}'
+    id 'se.kth.castor.depclean-gradle-plugin' version '{VERSION}'
 }}
-repositories {{ mavenCentral() }}
+repositories {{ maven {{ url = uri('repo') }}; mavenCentral() }}
 dependencies {{
 {chr(10).join(dependencies)}
 }}
 depclean {{
     createBuildDebloated = true
-    createResultJson = true
-    includeTypeLists = true
-    createCallGraphCsv = true
+{chr(10).join(gradle_options)}
 }}
 """)
-            subprocess.run([ROOT / "mvnw", "-ntp", "test-compile",
-                            f"se.kth.castor:depclean-maven-plugin:{version}:depclean",
-                            "-DcreatePomDebloated=true", "-DcreateResultJson=true", "-DincludeTypeLists=true",
-                            "-DcreateCallGraphCsv=true"], cwd=project, check=True)
-            subprocess.run([ROOT / "depclean-gradle-plugin/gradlew", "testClasses", "debloat",
-                            "--warning-mode", "fail"], cwd=project, check=True)
-            nodes, edges = reports(project / "target")
-            self.assertTrue(nodes["commons-io"]["usedTypes"])
-            self.assertEqual([], nodes["commons-lang3"]["usedTypes"])
-            self.assertTrue(edges)
-            self.assertEqual((nodes, edges), reports(project / "build"))
+        props = [f"-D{key}=" + (",".join(value) if isinstance(value, list) else json.dumps(value))
+                 for key, value in settings.items()]
+        commands = ([MVN, "-ntp", "test-compile", GOAL, "-DcreatePomDebloated=true", *props],
+                    [GRADLE, "testClasses", "debloat", "--warning-mode", "fail"])
+        for command in commands:
+            run = subprocess.run(command, cwd=self.project, text=True,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if expect_failure:
+                self.assertNotEqual(0, run.returncode, run.stdout)
+                self.assertIn("Build failed due to unused direct dependencies", run.stdout)
+            else:
+                self.assertEqual(0, run.returncode, run.stdout)
 
-            # Force compilation with only the proposed declarations. Neither build may
-            # reuse the classes produced by the original configuration.
-            pom = project / "pom-debloated.xml"
-            artifacts = [dep.findtext("{*}artifactId") for dep in
-                         ET.parse(pom).findall("{*}dependencies/{*}dependency")]
-            self.assertEqual(["commons-io"], artifacts)
-            subprocess.run([ROOT / "mvnw", "-ntp", "-f", pom, "clean", "test-compile"],
-                           cwd=project, check=True)
-            block = (project / "debloated-dependencies.gradle").read_text()
-            self.assertIn("commons-io:commons-io:", block)
-            self.assertNotIn("commons-lang3", block)
-            (project / "build.gradle").write_text(
-                "plugins { id 'java' }\nrepositories { mavenCentral() }\n" + block)
-            subprocess.run([ROOT / "depclean-gradle-plugin/gradlew", "clean", "testClasses",
-                            "--no-build-cache", "--warning-mode", "fail"], cwd=project, check=True)
+    def compare(self):
+        nodes, edges = reports(self.project / "target")
+        self.assertTrue(edges)
+        self.assertEqual((nodes, edges), reports(self.project / "build"))
+        self.assertEqual(len(nodes), len({key for key, _, _ in nodes}))
+        return {key: info for key, info, _ in nodes}
+
+    def library(self, nodes, module):
+        matches = [info for key, info in nodes.items() if key.startswith(module + ":")]
+        self.assertEqual(1, len(matches))
+        return matches[0]
+
+    def compile_generated(self):
+        # Force recompilation using only the proposed dependencies.
+        subprocess.run([MVN, "-ntp", "-f", "pom-debloated.xml", "clean", "test-compile"],
+                       cwd=self.project, check=True)
+        block = (self.project / "debloated-dependencies.gradle").read_text()
+        (self.project / "build.gradle").write_text(
+            "plugins { id 'java' }\nrepositories { maven { url = uri('repo') }; mavenCentral() }\n"
+            + block)
+        subprocess.run([GRADLE, "clean", "testClasses", "--no-build-cache", "--warning-mode", "fail"],
+                       cwd=self.project, check=True)
+        return block
+
+    def test_classified_artifacts_survive_recompilation(self):
+        # Both JARs share group, artifact, version and scope. Each owns a different class.
+        repo = self.project / "repo/contract/dual/1"
+        repo.mkdir(parents=True)
+        (repo / "dual-1.pom").write_text("""
+<project><modelVersion>4.0.0</modelVersion>
+<groupId>contract</groupId><artifactId>dual</artifactId><version>1</version></project>
+""")
+        for name, suffix in (("Base", ""), ("Extra", "-extra")):
+            source = self.project / f"{name}.java"
+            source.write_text(f"package lib; public class {name} {{}}")
+            classes = self.project / name
+            subprocess.run(["javac", "--release", "17", "-d", classes, source], check=True)
+            subprocess.run(["jar", "cf", repo / f"dual-1{suffix}.jar", "-C", classes, "."],
+                           check=True)
+        pom = self.project / "pom.xml"
+        text = pom.read_text().split("<dependencies>")[0].replace(
+            "<maven.compiler.release>8", "<maven.compiler.release>17")
+        pom.write_text(text + """
+<repositories><repository><id>dual-fixture</id><url>file://${project.basedir}/repo</url>
+</repository></repositories>
+<dependencies>
+  <dependency><groupId>contract</groupId><artifactId>dual</artifactId><version>1</version></dependency>
+  <dependency><groupId>contract</groupId><artifactId>dual</artifactId><version>1</version>
+    <classifier>extra</classifier></dependency>
+</dependencies></project>
+""")
+        (self.project / "src/main/java/smoke/Main.java").write_text(
+            "package smoke; public class Main { lib.Base base; lib.Extra extra; }")
+        self.analyze()
+        nodes = self.compare()
+        self.assertEqual(["lib.Base"], nodes["contract:dual:jar:1:compile"]["usedTypes"])
+        self.assertEqual(["lib.Extra"], nodes["contract:dual:jar:extra:1:compile"]["usedTypes"])
+        self.assertIn("contract:dual:1:extra", self.compile_generated())
+
+    def test_reports(self):
+        self.analyze()
+        nodes = self.compare()
+        self.assertTrue(self.library(nodes, "commons-io:commons-io")["usedTypes"])
+        self.assertEqual([], self.library(nodes, "org.apache.commons:commons-lang3")["usedTypes"])
+        pom = self.project / "pom-debloated.xml"
+        artifacts = [dep.findtext("{*}artifactId") for dep in
+                     ET.parse(pom).findall("{*}dependencies/{*}dependency")]
+        self.assertEqual(["commons-io"], artifacts)
+        block = self.compile_generated()
+        self.assertIn("commons-io:commons-io:", block)
+        self.assertNotIn("commons-lang3", block)
+
+    def test_failure_then_ignored_dependency_in_a_fork(self):
+        self.analyze(expect_failure=True, failIfUnusedDirect=True)
+        for output in ("pom-debloated.xml", "debloated-dependencies.gradle",
+                       "target/depclean-results.json", "build/depclean-results.json"):
+            self.assertFalse((self.project / output).exists(), output)
+        self.analyze(failIfUnusedDirect=True, forkJvm=True,
+                     ignoreDependencies=["org[.]apache[.]commons:commons-lang3:.*"])
+        self.assertTrue(self.library(self.compare(), "org.apache.commons:commons-lang3")["usage"]["ignored"])
 
 
 if __name__ == "__main__":
