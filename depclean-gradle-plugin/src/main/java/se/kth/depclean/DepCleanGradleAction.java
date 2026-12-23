@@ -20,7 +20,10 @@ public final class DepCleanGradleAction {
    * Captures a project before task execution so the task action needs no live Project reference.
    */
   static String snapshot(
-      Project project, DepCleanGradlePluginExtension extension, Set<Configuration> configurations) {
+      Project project,
+      DepCleanGradlePluginExtension extension,
+      Set<Configuration> configurations,
+      boolean report) {
     JsonObject snapshot;
     if (extension.isSkipDepClean()) {
       snapshot = new JsonObject();
@@ -30,18 +33,21 @@ public final class DepCleanGradleAction {
     }
     snapshot = new GradleDependencyManager(project, configurations).snapshot();
     snapshot.addProperty("skipDepClean", extension.isSkipDepClean());
+    snapshot.addProperty("report", report);
     snapshot.addProperty("ignoreTest", extension.isIgnoreTests());
-    snapshot.addProperty("failIfUnusedDirect", extension.isFailIfUnusedDirect());
-    snapshot.addProperty("failIfUnusedTransitive", extension.isFailIfUnusedTransitive());
-    snapshot.addProperty("failIfUnusedInheritedDirect", extension.isFailIfUnusedInheritedDirect());
+    snapshot.addProperty("failIfUnusedDirect", !report && extension.isFailIfUnusedDirect());
+    snapshot.addProperty("failIfUnusedTransitive", !report && extension.isFailIfUnusedTransitive());
     snapshot.addProperty(
-        "failIfUnusedInheritedTransitive", extension.isFailIfUnusedInheritedTransitive());
+        "failIfUnusedInheritedDirect", !report && extension.isFailIfUnusedInheritedDirect());
+    snapshot.addProperty(
+        "failIfUnusedInheritedTransitive",
+        !report && extension.isFailIfUnusedInheritedTransitive());
     snapshot.addProperty("forkJvm", extension.isForkJvm());
     snapshot.addProperty("includeTypeLists", extension.isIncludeTypeLists());
-    snapshot.addProperty("createCallGraphCsv", extension.isCreateCallGraphCsv());
-    snapshot.addProperty("createBuildDebloated", extension.isCreateBuildDebloated());
-    snapshot.addProperty("createResultJson", extension.isCreateResultJson());
-    snapshot.addProperty("createClassUsageCsv", extension.isCreateClassUsageCsv());
+    snapshot.addProperty("createCallGraphCsv", !report && extension.isCreateCallGraphCsv());
+    snapshot.addProperty("createBuildDebloated", !report && extension.isCreateBuildDebloated());
+    snapshot.addProperty("createResultJson", !report && extension.isCreateResultJson());
+    snapshot.addProperty("createClassUsageCsv", !report && extension.isCreateClassUsageCsv());
     addStrings(snapshot, "ignoreDependency", extension.getIgnoreDependencies());
     addStrings(snapshot, "ignoreScopes", extension.getIgnoreScopes());
     return snapshot.toString();
@@ -59,22 +65,28 @@ public final class DepCleanGradleAction {
     boolean createDebloated = snapshot.get("createBuildDebloated").getAsBoolean();
     boolean createJson = snapshot.get("createResultJson").getAsBoolean();
     try {
-      new DepCleanManager(
-              new GradleDependencyManager(snapshot, logger),
-              false,
-              ignoreTest,
-              stringSet(snapshot, "ignoreScopes"),
-              stringSet(snapshot, "ignoreDependency"),
-              failDirect,
-              failTransitive,
-              snapshot.get("failIfUnusedInheritedDirect").getAsBoolean(),
-              snapshot.get("failIfUnusedInheritedTransitive").getAsBoolean(),
-              createDebloated,
-              createJson,
-              snapshot.get("createCallGraphCsv").getAsBoolean(),
-              snapshot.get("includeTypeLists").getAsBoolean(),
-              snapshot.get("forkJvm").getAsBoolean())
-          .execute();
+      var manager = new GradleDependencyManager(snapshot, logger);
+      var analysis =
+          new DepCleanManager(
+                  manager,
+                  false,
+                  ignoreTest,
+                  stringSet(snapshot, "ignoreScopes"),
+                  stringSet(snapshot, "ignoreDependency"),
+                  failDirect,
+                  failTransitive,
+                  snapshot.get("failIfUnusedInheritedDirect").getAsBoolean(),
+                  snapshot.get("failIfUnusedInheritedTransitive").getAsBoolean(),
+                  createDebloated,
+                  createJson,
+                  snapshot.get("createCallGraphCsv").getAsBoolean(),
+                  snapshot.get("includeTypeLists").getAsBoolean(),
+                  snapshot.get("forkJvm").getAsBoolean())
+              .execute();
+      if (analysis != null && snapshot.get("report").getAsBoolean()) {
+        GradleHtmlReport.write(
+            manager.getBuildDirectory(), snapshot.get("projectName").getAsString(), analysis);
+      }
     } catch (AnalysisFailureException | IOException e) {
       throw new GradleException(
           e.getMessage() == null ? "Dependency analysis failed" : e.getMessage(), e);
