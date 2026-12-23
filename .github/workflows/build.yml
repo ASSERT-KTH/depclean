@@ -204,6 +204,13 @@ jobs:
         working-directory: ./depclean-gradle-plugin
         run: ./gradlew clean build --warning-mode fail -PtestJavaVersion=${{ matrix.test-java }}
 
+      - name: Compare Maven and Gradle reports
+        if: matrix.test-java == 25
+        run: |
+          ./mvnw -ntp install -DskipTests -DskipITs -q
+          ./depclean-gradle-plugin/gradlew -p depclean-gradle-plugin publishToMavenLocal
+          python3 scripts/test-plugin-contract.py
+
       - name: "Codecov (gradle plugin)"
         if: matrix.test-java == 25 && github.repository == 'ASSERT-KTH/depclean'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
