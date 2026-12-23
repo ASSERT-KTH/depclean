@@ -64,13 +64,13 @@ class AnalysisSnapshotFileTest {
     AnalysisSnapshot snapshot = snapshotFile.readIfFresh(settings, FINGERPRINT).orElseThrow();
 
     AnalysisSnapshot.Usage usage = snapshot.getUsedDirect().get(0).getUsage();
-    assertThat(usage).isNotNull();
+    org.junit.jupiter.api.Assertions.assertNotNull(usage);
     assertThat(usage.getMainClasses()).containsExactly("org.foo.App");
     assertThat(usage.getTestClasses()).containsExactly("org.foo.AppTest");
     assertThat(usage.getServices()).isEmpty();
     assertThat(usage.isIgnored()).isFalse();
     AnalysisSnapshot.Aggregator aggregator = snapshot.getUnusedDirect().get(0).getAggregator();
-    assertThat(aggregator).isNotNull();
+    org.junit.jupiter.api.Assertions.assertNotNull(aggregator);
     assertThat(aggregator.getDependencies()).isEqualTo(24);
     assertThat(aggregator.getUsedDependencies()).isEqualTo(21);
     assertThat(snapshot.getUsedOnlyByTests())
