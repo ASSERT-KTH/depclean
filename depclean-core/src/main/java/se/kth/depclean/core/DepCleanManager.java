@@ -145,22 +145,43 @@ public class DepCleanManager {
       boolean createCallGraphCsv,
       boolean includeTypeLists,
       boolean forkJvm) {
+    this(
+        dependencyManager,
+        AnalysisOptions.builder()
+            .skipDepClean(skipDepClean)
+            .ignoreTests(ignoreTests)
+            .ignoreScopes(ignoreScopes)
+            .ignoreDependencies(ignoreDependencies)
+            .failIfUnusedDirect(failIfUnusedDirect)
+            .failIfUnusedTransitive(failIfUnusedTransitive)
+            .failIfUnusedInheritedDirect(failIfUnusedInheritedDirect)
+            .failIfUnusedInheritedTransitive(failIfUnusedInheritedTransitive)
+            .createPomDebloated(createPomDebloated)
+            .createResultJson(createResultJson)
+            .createCallGraphCsv(createCallGraphCsv)
+            .includeTypeLists(includeTypeLists)
+            .forkJvm(forkJvm)
+            .build());
+  }
+
+  /** Creates an analysis using named settings instead of positional flags. */
+  public DepCleanManager(DependencyManagerWrapper dependencyManager, AnalysisOptions options) {
     this.dependencyManager = dependencyManager;
-    this.skipDepClean = skipDepClean;
-    this.ignoreScopes = new HashSet<>(ignoreScopes);
-    if (ignoreTests) {
+    this.skipDepClean = options.skipDepClean;
+    this.ignoreScopes = new HashSet<>(options.ignoreScopes);
+    if (options.ignoreTests) {
       this.ignoreScopes.add("test");
     }
-    this.ignoreDependencies = ignoreDependencies;
-    this.failIfUnusedDirect = failIfUnusedDirect;
-    this.failIfUnusedTransitive = failIfUnusedTransitive;
-    this.failIfUnusedInheritedDirect = failIfUnusedInheritedDirect;
-    this.failIfUnusedInheritedTransitive = failIfUnusedInheritedTransitive;
-    this.createPomDebloated = createPomDebloated;
-    this.createResultJson = createResultJson;
-    this.createCallGraphCsv = createCallGraphCsv;
-    this.includeTypeLists = includeTypeLists;
-    this.forkJvm = forkJvm;
+    this.ignoreDependencies = options.ignoreDependencies;
+    this.failIfUnusedDirect = options.failIfUnusedDirect;
+    this.failIfUnusedTransitive = options.failIfUnusedTransitive;
+    this.failIfUnusedInheritedDirect = options.failIfUnusedInheritedDirect;
+    this.failIfUnusedInheritedTransitive = options.failIfUnusedInheritedTransitive;
+    this.createPomDebloated = options.createPomDebloated;
+    this.createResultJson = options.createResultJson;
+    this.createCallGraphCsv = options.createCallGraphCsv;
+    this.includeTypeLists = options.includeTypeLists;
+    this.forkJvm = options.forkJvm;
   }
 
   /** Execute the depClean manager. */
