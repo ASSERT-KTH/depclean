@@ -52,6 +52,26 @@ The regular suite supplies the JaCoCo coverage report.
 - By default the integration tests fork the same Maven that runs the build (the wrapper's 3.10.x). To run them against another Maven distribution, e.g. Maven 4, point `it.maven.home` at its installation directory: `./mvnw clean verify -Dit.maven.home=/opt/apache-maven-4.0.0-rc-7`. CI only smoke-tests the plugin on the Maven 4 version listed in [build.yml](.github/workflows/build.yml), so run this locally when touching the Maven integration.
 - Coverage is collected with JaCoCo and reported to [Codecov](https://codecov.io/gh/ASSERT-KTH/depclean).
 
+### Measuring analysis performance
+
+Use the same JDK, machine and dependency cache for comparisons. Install both plugins from the
+checkout first. From the repository root run
+
+```bash
+./mvnw -ntp install -DskipTests -DskipITs
+./depclean-gradle-plugin/gradlew -p depclean-gradle-plugin publishToMavenLocal
+python3 scripts/benchmark-analysis.py --classes 1000 --runs 3
+python3 scripts/benchmark-analysis.py --classes 1000 --runs 3 --fork --lists
+```
+
+The benchmark compiles a temporary project with one used and one unused library. Each measured
+command regenerates the report, including process startup and report writing. It discards one
+warm-up per tool and checks that every generated class appears in the usage evidence. Compare
+the samples and median for each tool across revisions. Gradle may reuse a daemon. Use
+`--fork` and `--lists` independently to isolate the impact of each option. The workload varies
+consumer class count while keeping the dependency graph small. Use
+`scripts/benchmark-lookups.sh` for the separate graph lookup benchmark.
+
 ## Submitting a pull request
 
 Please follow the checklist in the [pull request template](.github/PULL_REQUEST_TEMPLATE/pull_request_template.md). In short:
