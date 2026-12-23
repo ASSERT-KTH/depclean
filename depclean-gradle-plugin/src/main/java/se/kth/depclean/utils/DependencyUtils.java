@@ -11,7 +11,9 @@ import org.jspecify.annotations.NonNull;
 public final class DependencyUtils {
 
   /** Creates a stateless configuration selector. */
-  public DependencyUtils() {}
+  public DependencyUtils() {
+    // Configuration selection depends only on method arguments.
+  }
 
   /**
    * Get project's resolvable configurations only. This is the Gradle 8+ compatible way to get

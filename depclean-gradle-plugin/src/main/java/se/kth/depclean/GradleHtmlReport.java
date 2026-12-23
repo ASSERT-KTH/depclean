@@ -11,6 +11,8 @@ import se.kth.depclean.core.model.Dependency;
 
 /** Standalone equivalent of the Maven Site report. */
 final class GradleHtmlReport {
+  private static final String NEXT_CELL = "</td><td>";
+
   static final String FILE = "reports/depclean.html";
 
   private GradleHtmlReport() {}
@@ -75,9 +77,9 @@ final class GradleHtmlReport {
         dependencies.stream().sorted(Comparator.comparing(Dependency::toString)).toList()) {
       html.append("<tr><td>")
           .append(escape(dependency.toString()))
-          .append("</td><td>")
+          .append(NEXT_CELL)
           .append(dependency.getSize())
-          .append("</td><td>");
+          .append(NEXT_CELL);
       var info = analysis.getDependencyInfo(dependency.artifactKey());
       if (info == null) {
         html.append("—</td><td>—</td></tr>");
@@ -86,7 +88,7 @@ final class GradleHtmlReport {
       html.append(info.usedTypes().size())
           .append(" / ")
           .append(info.allTypes().size())
-          .append("</td><td>");
+          .append(NEXT_CELL);
       var aggregator = info.aggregator();
       if (aggregator != null) {
         html.append(aggregator.getUsedDependencies())

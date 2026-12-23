@@ -16,6 +16,7 @@ import se.kth.depclean.core.model.Dependency;
 
 /** Gradle's resolved configurations represented as the dependency graph used by depclean-core. */
 public final class GradleDependencyGraph implements DependencyGraph {
+  private static final String SCOPE = "scope";
 
   private record Module(
       String group, String name, String version, String type, String classifier) {}
@@ -208,7 +209,7 @@ public final class GradleDependencyGraph implements DependencyGraph {
     json.addProperty("group", dependency.getGroupId());
     json.addProperty("name", dependency.getDependencyId());
     json.addProperty("version", dependency.getVersion());
-    json.addProperty("scope", dependency.getScope());
+    json.addProperty(SCOPE, dependency.getScope());
     json.addProperty("artifactType", dependency.getArtifactType());
     json.addProperty("classifier", dependency.getClassifier());
     json.addProperty(
@@ -222,9 +223,7 @@ public final class GradleDependencyGraph implements DependencyGraph {
         json.get("group").getAsString(),
         json.get("name").getAsString(),
         json.get("version").getAsString(),
-        json.has("scope") && !json.get("scope").isJsonNull()
-            ? json.get("scope").getAsString()
-            : null,
+        json.has(SCOPE) && !json.get(SCOPE).isJsonNull() ? json.get(SCOPE).getAsString() : null,
         file == null ? null : new java.io.File(file),
         json.get("artifactType").getAsString(),
         json.get("classifier").getAsString());

@@ -18,7 +18,11 @@ import org.gradle.api.tasks.TaskAction;
 public abstract class DepCleanGradleTask extends DefaultTask {
 
   /** Creates the task whose input properties Gradle supplies. */
-  public DepCleanGradleTask() {}
+  @SuppressWarnings(
+      "java:S5993") // Gradle needs a public no-argument constructor for task creation.
+  public DepCleanGradleTask() {
+    // Gradle provides the managed properties when it creates the task.
+  }
 
   /** {@return serializable Gradle model snapshots, one per project analyzed by this task} */
   @Input

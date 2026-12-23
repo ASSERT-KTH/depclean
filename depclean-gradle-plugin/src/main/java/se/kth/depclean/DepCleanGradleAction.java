@@ -14,6 +14,7 @@ import se.kth.depclean.core.analysis.AnalysisFailureException;
 
 /** Captures Gradle model data as task inputs and runs the shared depclean-core manager. */
 public final class DepCleanGradleAction {
+  private static final String SKIP = "skipDepClean";
 
   private DepCleanGradleAction() {}
 
@@ -29,11 +30,11 @@ public final class DepCleanGradleAction {
     if (extension.isSkipDepClean()) {
       snapshot = new JsonObject();
       snapshot.addProperty("projectName", project.getName());
-      snapshot.addProperty("skipDepClean", true);
+      snapshot.addProperty(SKIP, true);
       return snapshot.toString();
     }
     snapshot = new GradleDependencyManager(project, configurations).snapshot();
-    snapshot.addProperty("skipDepClean", extension.isSkipDepClean());
+    snapshot.addProperty(SKIP, extension.isSkipDepClean());
     snapshot.addProperty("report", report);
     snapshot.addProperty("ignoreTest", extension.isIgnoreTests());
     snapshot.addProperty("failIfUnusedDirect", !report && extension.isFailIfUnusedDirect());
@@ -56,7 +57,7 @@ public final class DepCleanGradleAction {
 
   static void execute(String serialized, Logger logger) {
     JsonObject snapshot = JsonParser.parseString(serialized).getAsJsonObject();
-    if (snapshot.get("skipDepClean").getAsBoolean()) {
+    if (snapshot.get(SKIP).getAsBoolean()) {
       logger.lifecycle("Skipping DepClean plugin execution");
       return;
     }
