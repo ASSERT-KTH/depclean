@@ -38,11 +38,7 @@ public class DefaultProjectDependencyAnalyzer {
   /** Whether the analysis runs in a separate, short-lived JVM (see {@link ForkedAnalysis}). */
   private final boolean forkJvm;
 
-  /**
-   * Creates the analyzer, which analyzes in the JVM of the build.
-   *
-   * @return the analyzer
-   */
+  /** Creates an analyzer that runs in the build JVM. */
   public DefaultProjectDependencyAnalyzer() {
     this(false);
   }
@@ -81,7 +77,8 @@ public class DefaultProjectDependencyAnalyzer {
     }
 
     final Set<String> mainRoots = names(projectContext.getExtraClasses());
-    final Set<String> testRoots = names(projectContext.getExtraTestClasses());
+    final Set<String> testRoots =
+        analyzeTests ? names(projectContext.getExtraTestClasses()) : Collections.emptySet();
     final ClassUsageGraph classUsageGraph =
         forkJvm
             ? ForkedAnalysis.analyzeForked(

@@ -228,12 +228,12 @@ public class MavenDependencyGraph implements DependencyGraph {
    * <groupId>${slf4j.groupId}</groupId>}) since the model is read from the pom file without
    * interpolation. See https://github.com/ASSERT-KTH/depclean/issues/399.
    */
+  @SuppressWarnings("JdkObsolete") // Java 8 requires StringBuffer for Matcher.appendReplacement.
   private String interpolate(String value) {
     if (value == null || !value.contains("${")) {
       return value == null ? "" : value;
     }
     Matcher matcher = PROPERTY_PATTERN.matcher(value);
-    // StringBuffer overload: Matcher.appendReplacement(StringBuilder, ...) is Java 9+
     StringBuffer result = new StringBuffer();
     while (matcher.find()) {
       String resolved = resolveProperty(matcher.group(1));

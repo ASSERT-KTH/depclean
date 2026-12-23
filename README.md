@@ -1,6 +1,6 @@
 # DepClean <img src=".img/logo.svg" align="left" height="135px" alt="DepClean logo"/>
 
-[![build](https://github.com/ASSERT-KTH/depclean/actions/workflows/build.yml/badge.svg)](https://github.com/ASSERT-KTH/depclean/actions/workflows/build.yml)
+[![build](https://github.com/ASSERT-KTH/depclean/actions/workflows/build.yml/badge.svg?branch=master&event=push)](https://github.com/ASSERT-KTH/depclean/actions/workflows/build.yml?query=branch%3Amaster+event%3Apush)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
 [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
 [![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
@@ -31,28 +31,18 @@
 
 ## What is DepClean?
 
-**DepClean** is a Maven plugin that automatically detects and removes unused dependencies declared in a project's `pom.xml` file, imported transitively through other dependencies, and even those inherited from a parent POM.
+**DepClean** analyzes Java dependencies in Maven and Gradle projects. It reports potentially unused dependencies, including transitive and inherited dependencies, and explains what uses each library.
 
-It can be executed via the command line as a Maven goal or seamlessly integrated into the Maven build lifecycle (e.g., in CI/CD pipelines). 
-
-Importantly, **DepClean does *not* modify your source code or original `pom.xml` file**.
+Run the Maven `depclean` goal or the [Gradle `debloat` task](#gradle-plugin). Both can write a proposed build file or dependency block for review. Your original build files and sources stay unchanged.
 
 ### Main Features
 
-* Automatically detects and removes unused dependencies from the `pom.xml`, including those inherited from parent projects.
-* Analyzes bytecode of any Java version, up to the latest release, ensuring compatibility with modern Java features.
-* Runs on Java 8 and above: the plugin ships Java 8 bytecode, so it works on legacy toolchains while still analyzing modern bytecode.
-* Follows the `ServiceLoader` mechanism: a JDBC driver, a logging backend or a JUnit engine that is only registered in `META-INF/services` — or only declared in a jar's `module-info` — is recognized as used.
-* Follows the Spring Boot auto-configurations: the auto-configurations a jar lists in its `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` are recognized as used when the project reaches the auto-configuration machinery, as `@SpringBootApplication` does.
-* Tells you which `compile` or `runtime` dependencies are only used by your tests, so that you can declare them with the `test` scope.
-* Generates a clean and minimal `pom.xml`, free from unused dependencies.
-* Produces detailed, per-dependency usage reports.
-* Offers fine-grained configuration options to tailor the analysis and cleaning process.
-* Integrates directly into the Maven build lifecycle.
-* Handles multi-module Maven projects out of the box.
-* Ignores some dependencies used only via reflection (e.g., frameworks like Spring or Hibernate).
-* Includes support for annotation processors.
-* Analyzes fat JARs, shaded dependencies, and repackaged libraries.
+* Trace compiled code, source imports, XML configuration and annotation processors.
+* Recognize service providers registered in `META-INF/services` and `module-info`, and Spring Boot auto-configuration imports.
+* Identify dependencies used only by tests and libraries that aggregate other dependencies.
+* Generate HTML, JSON and call graph CSV reports.
+* Fail builds selectively for unused direct, transitive or inherited dependencies.
+* Run the analysis in a short-lived JVM per module.
 
 For a visual overview of how DepClean works and what it can do for your project, check out the companion project: [**depclean-web**](https://github.com/ASSERT-KTH/depclean-web).
 
@@ -97,21 +87,23 @@ The demo below adds the plugin to the build of a [small app](.github/demo) that 
 
 The Maven plugin can be configured with the following additional parameters. `ignoreDependencies`, `ignoreScopes`, `ignoreTests`, `skipDepClean` and `forkJvm` also apply to the [`report` goal](#maven-site-report).
 
-| Name                       |     Type      | Description                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| :------------------------- | :-----------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<ignoreDependencies>`     | `Set<String>` | A regex expression matching dependencies to be ignored by DepClean during the analysis (i.e., considered as used). This is useful to bypass incomplete result caused by bytecode-level analysis. **For example:** `-DignoreDependencies="net.bytebuddy:byte-buddy:.*","com.google.guava.*"` ignores dependencies with `groupId:artifactId` equals to `net.bytebuddy:byte-buddy` and `groupId` equals to `com.google.guava`. |
-| `<ignoreScopes>`           | `Set<String>` | Add a list of scopes, to be ignored by DepClean during the analysis. Useful to not analyze dependencies with scopes that are not needed at runtime. **Valid scopes are:** `compile`, `provided`, `test`, `runtime`, `system`, `import`. An Empty string indicates no scopes (default).                                                                                                                                      |
-| `<ignoreTests>`            |   `boolean`   | If this is true, DepClean will not analyze the test classes in the project, and, therefore, the dependencies that are only used for testing will be considered unused. This parameter is useful to detect dependencies that have `compile` scope but are only used for testing. **Default value is:** `false`.                                                                                                              |
-| `<createPomDebloated>`     |   `boolean`   | If this is true, DepClean creates a debloated version of the pom without unused dependencies called `pom-debloated.xml`, in the root of the project. **Default value is:** `false`.                                                                                                                                                                                                                                         |
-| `<createResultJson>`       |   `boolean`   | If this is true, DepClean creates a JSON file of the dependency tree along with metadata of each dependency (see [the JSON result](#the-json-result)). The file is called `depclean-results.json`, and is located in the `target` directory of the project. **Default value is:** `false`.                                                                                                                                  |
-| `<includeTypeLists>`       |   `boolean`   | If this is true, `depclean-results.json` also lists every class of each dependency (`allTypes`) and every class the project uses (`usedTypes`). By default they are only counted, because the lists make the file several megabytes big on a typical project. **Default value is:** `false`.                                                                                                                              |
-| `<createCallGraphCsv>`     |   `boolean`   | If this is true, DepClean creates a CSV file with the static call graph of the API members used in the project, one line per edge with the columns `OriginClass,TargetClass,TargetDependency`. The file is called `depclean-callgraph.csv`, and is located in the `target` directory of the project. It is only written together with the JSON report, so `createResultJson` must be true as well. **Default value is:** `false`.                                                                                       |
-| `<forkJvm>`                |   `boolean`   | If this is true, DepClean runs the analysis in a separate, short-lived JVM instead of the JVM of the build. Useful for large multi-module builds with tight memory limits: the analysis of every module is reclaimed by the operating system when the module is done, instead of waiting for the garbage collector of a long-lived build JVM. **Default value is:** `false`.                                                                                                              |
-| `<failIfUnusedDirect>`     |   `boolean`   | If this is true, and DepClean reported any unused direct dependency in the dependency tree, the build fails immediately after running DepClean. **Default value is:** `false`.                                                                                                                                                                                                                                              |
-| `<failIfUnusedTransitive>` |   `boolean`   | If this is true, and DepClean reported any unused transitive dependency in the dependency tree, the build fails immediately after running DepClean. **Default value is:** `false`.                                                                                                                                                                                                                                          |
-| `<failIfUnusedInheritedDirect>` | `boolean` | If this is true, and DepClean reported any unused inherited direct dependency (declared in a parent POM) in the dependency tree, the build fails immediately after running DepClean. **Default value is:** `false`.                                                                                                                                                                                                    |
-| `<failIfUnusedInheritedTransitive>` | `boolean` | If this is true, and DepClean reported any unused inherited transitive dependency (pulled in through a parent POM's dependencies) in the dependency tree, the build fails immediately after running DepClean. **Default value is:** `false`.                                                                                                                                                                       |
-| `<skipDepClean>`           |   `boolean`   | Skip plugin execution completely. **Default value is:** `false`.                                                                                                                                                                                                                                                                                                                                                            |
+Both plugins default to `false` for switches and empty sets for filters. Use these names as Maven configuration elements, Maven `-D` properties or Gradle `depclean` extension properties.
+
+| Option | Effect |
+| --- | --- |
+| `skipDepClean` | Skip analysis and report generation. |
+| `ignoreDependencies` | Treat matching dependencies as used. Each case-insensitive regular expression matches a full `group:name:version:scope` string, for example `org[.]example:driver:.*`. |
+| `ignoreScopes` | Treat selected scopes as used. Maven accepts `compile`, `provided`, `test`, `runtime`, `system` and `import`. Gradle uses `compile` and `testCompile` and accepts `test` for test scope. |
+| `ignoreTests` | Omit test roots and ignore test scope. A main dependency referenced only by tests can then appear unused. |
+| `forkJvm` | Analyze each module in its own JVM to release memory when the child exits. |
+| `createResultJson` | Write [depclean-results.json](#the-json-result) in the build directory (`target` for Maven, `build` for Gradle by default). |
+| `includeTypeLists` | Include `allTypes` and `usedTypes` arrays in JSON. Leave disabled for smaller reports. |
+| `createCallGraphCsv` | With JSON enabled, write `depclean-callgraph.csv` with columns `OriginClass,TargetClass,TargetDependency`. |
+| `createPomDebloated` (Maven) or `createBuildDebloated` (Gradle) | Write `pom-debloated.xml` or `debloated-dependencies.gradle` in the project directory. |
+| `failIfUnusedDirect` | Fail on unused direct dependencies. |
+| `failIfUnusedTransitive` | Fail on unused transitive dependencies. |
+| `failIfUnusedInheritedDirect` | Fail on unused direct dependencies inherited from a parent or convention. |
+| `failIfUnusedInheritedTransitive` | Fail on unused transitive dependencies introduced by inherited dependencies. |
 
 You can integrate DepClean in your CI/CD pipeline.
 For example, if you want to fail the build in the presence of unused direct dependencies, while ignoring all the dependency scopes except the
@@ -214,7 +206,7 @@ computed class name, cannot be seen: this is why DepClean reports dependencies a
 When a dependency declared with the `compile` or `runtime` scope is only reached from the tests, DepClean lists it
 under "used only by the tests": it is not bloat, but it can be declared with the `test` scope.
 
-With this usage information, DepClean constructs a new `pom.xml` based on the following steps:
+With `createPomDebloated` enabled, the Maven plugin writes `pom-debloated.xml` in the project directory. It proposes these changes.
 
 1. add all used transitive dependencies as direct dependencies
 2. remove all unused direct dependencies
@@ -222,11 +214,13 @@ With this usage information, DepClean constructs a new `pom.xml` based on the fo
 
 A dependency whose version the project's dependency management — a parent POM or an imported BOM — already resolves at its resolved version is added without a `<version>`: the debloated pom keeps following the management when it is upgraded, instead of pinning the versions it resolved to when the file was generated.
 
-If all the tests pass, and the project builds correctly after these changes, then it means that the dependencies identified as bloated can be removed. DepClean produces a file named `pom-debloated.xml`, located in the root of the project, which is a clean version of the original `pom.xml` without bloated dependencies.
+Review the proposed changes and test runtime paths that static analysis cannot see, especially reflective loading.
 
 ## Gradle Plugin
 
-A prototype Gradle plugin providing a `debloat` task for Gradle-based Java projects is available in this repository. It is not yet published to a plugin portal and must be built from source. See the [DepClean Gradle plugin README](depclean-gradle-plugin/README.md) for usage and configuration details.
+Build the plugin locally and apply it to your Java project using the [Gradle setup and configuration guide](depclean-gradle-plugin/README.md). Run `./gradlew debloat` for analysis or `./gradlew depcleanReport` for a read-only HTML report in `build/reports/depclean.html`. The plugin requires Java 17 or newer.
+
+Gradle also accepts `ignoreConfiguration` for filtering classpaths and `project` for selecting the target project. The guide lists legacy aliases and the mapping between classpaths and report scopes.
 
 ![Gradle demo](.img/demo-gradle.gif)
 

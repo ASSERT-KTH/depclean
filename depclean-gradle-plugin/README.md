@@ -1,8 +1,6 @@
-## DepClean Gradle Plugin
+# DepClean Gradle plugin
 
-The DepClean Gradle plugin is designed to automatically detect and remove unused dependencies in Gradle-based Java projects.
-It uses `depclean-core` for the heavy bytecode analysis tasks, and provides a Gradle task that reports the unused dependencies of the project and can write a debloated `dependencies { }` block to replace the one in your `build.gradle` file. It never modifies your `build.gradle` itself.
-As with the DepClean Maven plugin, this is a powerful tool to keep your project lean, avoid unnecessary compilation and potential conflicts or security vulnerabilities due to bloated dependencies.
+Use DepClean to see which libraries your Java project uses and which ones may be removable. It leaves your build files unchanged.
 
 ![Gradle demo](../.img/demo-gradle.gif)
 
@@ -10,21 +8,15 @@ The demo runs the plugin on a [small app](../.github/demo-gradle) and is re-reco
 
 ### Prototype Stage
 
-**This is currently a prototype project**. 
-It means the DepClean Gradle plugin has undergone initial development and testing to demonstrate its feasibility.
-While it has shown promising results, the tool is not yet mature for production usage, and its performance may not be optimal.
+Build with JDK 21 or 25 from the repository root. The plugin targets Java 17. Gradle TestKit runs against the current checkout.
 
-### Usage
-
-Add the plugin to your `build.gradle` file:
-
-```groovy
-plugins {
-    id 'se.kth.castor.depclean-gradle-plugin' version '2.4.2-SNAPSHOT'
-}
+```bash
+./mvnw -pl depclean-core -am clean install
+cd depclean-gradle-plugin
+./gradlew clean build publishToMavenLocal
 ```
 
-Released versions are published to the [Gradle Plugin Portal](https://plugins.gradle.org), so no extra repository is needed. To try a version you built yourself (see [Installing and Building From Source](#installing-and-building-from-source) below), add `mavenLocal()` to the plugin repositories in your `settings.gradle`:
+In the consuming project's `settings.gradle`, put the local repository in the plugin resolution block.
 
 ```groovy
 pluginManagement {
@@ -35,72 +27,43 @@ pluginManagement {
 }
 ```
 
-Then, you can run the `debloat` task to analyze your project and report its unused dependencies:
-
-```bash
-./gradlew debloat
-```
-
-The `debloat` task supports Gradle's configuration cache and build cache. Its tracked inputs include project source and class files and the files in resolvable dependency configurations.
-
-### Optional Parameters
-
-The plugin is configured through the `depclean { }` extension in `build.gradle`, for example:
+Apply the locally installed version in `build.gradle`.
 
 ```groovy
+plugins {
+    id 'java'
+    id 'se.kth.castor.depclean-gradle-plugin' version '2.4.2-SNAPSHOT'
+}
+
 depclean {
-    createBuildDebloated = true
     createResultJson = true
-    ignoreConfiguration = ['testCompileClasspath']
+    createCallGraphCsv = true
+    ignoreDependencies = ['org[.]example:driver:.*']
 }
 ```
 
-The class [DepCleanGradlePluginExtension.java](https://github.com/ASSERT-KTH/depclean/blob/master/depclean-gradle-plugin/src/main/java/se/kth/depclean/DepCleanGradlePluginExtension.java) contains the following parameters currently accepted by DepClean Gradle plugin (all `false`/unset by default):
+## Tasks
 
-- `skipDepClean`: If this is set to true, the execution of the DepClean plugin will be completely skipped.
-- `ignoreTest`: When this parameter is set to true, DepClean will not analyze the test sources in the project. Dependencies only used for testing will be considered unused.
-- `failIfUnusedDirect`: If set to true, and if DepClean identifies any unused direct dependency, the project's build will fail immediately.
-- `failIfUnusedTransitive`: Similar to `failIfUnusedDirect`, but in this case, the build will fail if any unused transitive dependencies are identified.
-- `failIfUnusedInherited`: If true and DepClean finds any unused inherited dependency, the build fails immediately.
-- `createBuildDebloated`: If set to `true`, it will generate a `debloated-dependencies.gradle` file in the project directory containing a `dependencies { }` block without the unused dependencies (used transitive dependencies are added as direct ones, unused transitive dependencies are excluded).
-- `createResultJson`: When this is `true`, DepClean generates a JSON file with the results of the analysis, named `depclean-results.json`, in the `build` directory.
-- `createClassUsageCsv`: If this is set to `true`, it generates a CSV file with the result of the analysis, including the columns: `OriginClass`, `TargetClass`, and `Dependency`. The file is named `class-usage.csv` and is located in the `build` directory. It is only written together with the JSON report, so `createResultJson` must be `true` as well.
-- `ignoreConfiguration`: A set of Gradle configuration names whose dependencies are excluded from the DepClean results. For example, `compileClasspath` or `testCompileClasspath`. The legacy names `compile` and `testCompile` are also accepted.
-- `ignoreDependency`: A set of dependencies that should be ignored by the plugin during the analysis and considered as used dependencies. Each entry must match a coordinate exactly as printed in the analysis results, i.e. `group:name:version:configuration`.
+- `./gradlew debloat` analyzes dependencies and writes the requested files. With the example above, look in `build/` for `depclean-results.json` and `depclean-callgraph.csv`.
+- `./gradlew depcleanReport` writes `build/reports/depclean.html`. Like Maven's `report` goal, it applies the analysis filters and `forkJvm` but ignores failure policies and other output options.
 
-### Looking for Contributors
+The root task includes subprojects that apply the plugin. Run a qualified task such as `./gradlew :app:debloat` for one subproject. Gradle tracks sources, resources, compiled classes, resolved classpaths and analysis settings for up-to-date checks.
 
-We are actively seeking contributions to help move this project forward. If you're experienced in Gradle, Java, and have an interest in software quality, we'd love your help. There are various ways to contribute:
+## Configuration
 
-- **Code contributions**: If you're a developer and want to contribute, feel free to submit a pull-request. Be sure to check our open issues. If there's something you want to work on, leave a comment, or you can open your own issue describing the change you're proposing.
-- **Bug reports**: If you find a bug while using the plugin, please report it in our issue tracker.
-- **Feature suggestions**: If you think of a feature that would enhance the plugin, we'd love to hear about it! You can submit it as an issue with the tag "enhancement".
-- **Testing and feedback**: Any feedback you can provide as to how the plugin works in your own projects would be invaluable. If you can test the plugin and let us know what you think, we would appreciate it.
-- **Spread the word**: The more people know about our project, the more great contributions we can get. So, please, share it with your peers!
+All switches default to `false` and filters to empty sets. See the [shared Maven and Gradle options](../README.md#optional-parameters) for details.
 
-## Installing and Building From Source
+| Gradle properties | Behavior |
+| --- | --- |
+| `skipDepClean`, `forkJvm` | Skip analysis or isolate it in a child JVM per project. |
+| `ignoreDependencies`, `ignoreScopes`, `ignoreTests` | Apply coordinate patterns, ignore selected scopes or omit test usage. |
+| `createResultJson`, `includeTypeLists`, `createCallGraphCsv` | Enable JSON, add class lists or emit the call graph alongside JSON. |
+| `createBuildDebloated` | Write `debloated-dependencies.gradle` in the project directory. Review the suggested `implementation` and `testImplementation` declarations and exclusions before applying them. Custom configurations and version catalogs need manual review. |
+| `failIfUnusedDirect`, `failIfUnusedTransitive` | Fail on unused direct or transitive dependencies. |
+| `failIfUnusedInheritedDirect`, `failIfUnusedInheritedTransitive` | Apply separate checks to inherited dependencies. A first-level module absent from declarable configurations counts as inherited. Gradle cannot distinguish a convention plugin's declarations from handwritten ones in the same configuration. |
+| `ignoreConfiguration` | Exclude exact classpaths before resolution. The aliases `compile` and `testCompile` exclude both compile and runtime classpaths for the main or test source set. A dependency on another active classpath remains visible. |
+| `project` | Override the project to analyze. By default the extension applies to its own project. |
 
-Prerequisites:
+Main classpaths map to the report scope `compile` and test classpaths to `testCompile`. The `ignoreScopes` value `test` also skips test roots. Use `ignoreConfiguration = ['testCompileClasspath', 'testRuntimeClasspath']` to omit both test classpaths from resolution.
 
-- Java OpenJDK 21 or above (the plugin targets Java 17 bytecode)
-- No Gradle installation needed — the Gradle wrapper is included
-
-In a terminal clone the repository and switch to the cloned folder:
-
-```bash
-git clone https://github.com/ASSERT-KTH/depclean.git
-cd depclean
-```
-
-First build and install the DepClean core modules into your local Maven repository:
-
-```bash
-./mvnw clean install -DskipTests
-```
-
-Then build the Gradle plugin and publish it to your local Maven repository:
-
-```bash
-cd depclean-gradle-plugin
-./gradlew publishToMavenLocal
-```
+Existing builds can keep `ignoreTest` (alias for `ignoreTests`), `ignoreDependency` (merged with `ignoreDependencies`) and `failIfUnusedInherited` (enables both inherited checks). With JSON enabled, `createClassUsageCsv` writes the standard call graph and the legacy `class-usage.csv` with a `Dependency` column.

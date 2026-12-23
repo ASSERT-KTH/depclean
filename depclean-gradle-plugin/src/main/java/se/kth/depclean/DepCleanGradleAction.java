@@ -3,59 +3,53 @@ package se.kth.depclean;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.util.Collections;
 import java.util.Set;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
-import org.gradle.api.artifacts.ResolvedArtifact;
+import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.logging.Logger;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import se.kth.depclean.core.DepCleanManager;
 import se.kth.depclean.core.analysis.AnalysisFailureException;
 
 /** Captures Gradle model data as task inputs and runs the shared depclean-core manager. */
 public final class DepCleanGradleAction {
 
-  /** Retained for the public Gradle writing helpers. */
-  private static java.util.Map<ResolvedArtifact, String> ArtifactConfigurationMap =
-      new java.util.HashMap<>();
-
   private DepCleanGradleAction() {}
 
   /**
    * Captures a project before task execution so the task action needs no live Project reference.
    */
-  static String snapshot(Project project) {
-    DepCleanGradlePluginExtension extension =
-        project.getExtensions().getByType(DepCleanGradlePluginExtension.class);
-    if (extension.getProject() != null) {
-      project = extension.getProject();
+  static String snapshot(
+      Project project,
+      DepCleanGradlePluginExtension extension,
+      Set<Configuration> configurations,
+      boolean report) {
+    JsonObject snapshot;
+    if (extension.isSkipDepClean()) {
+      snapshot = new JsonObject();
+      snapshot.addProperty("projectName", project.getName());
+      snapshot.addProperty("skipDepClean", true);
+      return snapshot.toString();
     }
-    JsonObject snapshot =
-        JsonParser.parseString(
-                new GradleDependencyManager(
-                        project,
-                        extension.getIgnoreConfiguration() == null
-                            ? Collections.emptySet()
-                            : extension.getIgnoreConfiguration())
-                    .snapshot())
-            .getAsJsonObject();
+    snapshot = new GradleDependencyManager(project, configurations).snapshot();
     snapshot.addProperty("skipDepClean", extension.isSkipDepClean());
-    snapshot.addProperty("ignoreTest", extension.isIgnoreTest());
-    snapshot.addProperty("failIfUnusedDirect", extension.isFailIfUnusedDirect());
-    snapshot.addProperty("failIfUnusedTransitive", extension.isFailIfUnusedTransitive());
-    snapshot.addProperty("failIfUnusedInherited", extension.isFailIfUnusedInherited());
-    snapshot.addProperty("createBuildDebloated", extension.isCreateBuildDebloated());
-    snapshot.addProperty("createResultJson", extension.isCreateResultJson());
-    snapshot.addProperty("createClassUsageCsv", extension.isCreateClassUsageCsv());
-    addStrings(
-        snapshot,
-        "ignoreDependency",
-        extension.getIgnoreDependency() == null
-            ? Collections.emptySet()
-            : extension.getIgnoreDependency());
+    snapshot.addProperty("report", report);
+    snapshot.addProperty("ignoreTest", extension.isIgnoreTests());
+    snapshot.addProperty("failIfUnusedDirect", !report && extension.isFailIfUnusedDirect());
+    snapshot.addProperty("failIfUnusedTransitive", !report && extension.isFailIfUnusedTransitive());
+    snapshot.addProperty(
+        "failIfUnusedInheritedDirect", !report && extension.isFailIfUnusedInheritedDirect());
+    snapshot.addProperty(
+        "failIfUnusedInheritedTransitive",
+        !report && extension.isFailIfUnusedInheritedTransitive());
+    snapshot.addProperty("forkJvm", extension.isForkJvm());
+    snapshot.addProperty("includeTypeLists", extension.isIncludeTypeLists());
+    snapshot.addProperty("createCallGraphCsv", !report && extension.isCreateCallGraphCsv());
+    snapshot.addProperty("createBuildDebloated", !report && extension.isCreateBuildDebloated());
+    snapshot.addProperty("createResultJson", !report && extension.isCreateResultJson());
+    snapshot.addProperty("createClassUsageCsv", !report && extension.isCreateClassUsageCsv());
+    addStrings(snapshot, "ignoreDependency", extension.getIgnoreDependencies());
+    addStrings(snapshot, "ignoreScopes", extension.getIgnoreScopes());
     return snapshot.toString();
   }
 
@@ -68,34 +62,30 @@ public final class DepCleanGradleAction {
     boolean ignoreTest = snapshot.get("ignoreTest").getAsBoolean();
     boolean failDirect = snapshot.get("failIfUnusedDirect").getAsBoolean();
     boolean failTransitive = snapshot.get("failIfUnusedTransitive").getAsBoolean();
-    boolean failInherited = snapshot.get("failIfUnusedInherited").getAsBoolean();
     boolean createDebloated = snapshot.get("createBuildDebloated").getAsBoolean();
     boolean createJson = snapshot.get("createResultJson").getAsBoolean();
-    boolean createCsv = snapshot.get("createClassUsageCsv").getAsBoolean();
     try {
-      new DepCleanManager(
-              new GradleDependencyManager(serialized, logger),
-              false,
-              ignoreTest,
-              Collections.emptySet(),
-              stringSet(snapshot, "ignoreDependency"),
-              failDirect,
-              failTransitive,
-              failInherited,
-              failInherited,
-              createDebloated,
-              createJson,
-              createCsv)
-          .execute();
-      if (createJson && createCsv) {
-        java.nio.file.Path buildDirectory =
-            java.nio.file.Path.of(snapshot.get("buildDirectory").getAsString());
-        java.nio.file.Path callGraph = buildDirectory.resolve("depclean-callgraph.csv");
-        java.nio.file.Path legacyCallGraph = buildDirectory.resolve("class-usage.csv");
-        if (Files.exists(callGraph)) {
-          String csv = Files.readString(callGraph).replace("TargetDependency", "Dependency");
-          Files.writeString(legacyCallGraph, csv);
-        }
+      var manager = new GradleDependencyManager(snapshot, logger);
+      var analysis =
+          new DepCleanManager(
+                  manager,
+                  false,
+                  ignoreTest,
+                  stringSet(snapshot, "ignoreScopes"),
+                  stringSet(snapshot, "ignoreDependency"),
+                  failDirect,
+                  failTransitive,
+                  snapshot.get("failIfUnusedInheritedDirect").getAsBoolean(),
+                  snapshot.get("failIfUnusedInheritedTransitive").getAsBoolean(),
+                  createDebloated,
+                  createJson,
+                  snapshot.get("createCallGraphCsv").getAsBoolean(),
+                  snapshot.get("includeTypeLists").getAsBoolean(),
+                  snapshot.get("forkJvm").getAsBoolean())
+              .execute();
+      if (analysis != null && snapshot.get("report").getAsBoolean()) {
+        GradleHtmlReport.write(
+            manager.getBuildDirectory(), snapshot.get("projectName").getAsString(), analysis);
       }
     } catch (AnalysisFailureException | IOException e) {
       throw new GradleException(
@@ -115,34 +105,5 @@ public final class DepCleanGradleAction {
     Set<String> result = new java.util.HashSet<>();
     snapshot.getAsJsonArray(name).forEach(value -> result.add(value.getAsString()));
     return result;
-  }
-
-  /** Returns a Gradle artifact as {@code group:name:version:configuration}. */
-  @NonNull
-  public static String getName(@NonNull ResolvedArtifact artifact) {
-    String configuration = normalizeConfigurationName(ArtifactConfigurationMap.get(artifact));
-    return artifact.getModuleVersion() + ":" + configuration;
-  }
-
-  private static String normalizeConfigurationName(@Nullable String configuration) {
-    if (configuration == null) {
-      return "compile";
-    }
-    return switch (configuration) {
-      case "runtimeElements", "runtimeClasspath", "apiElements", "compileClasspath" -> "compile";
-      case "testRuntimeElements",
-          "testRuntimeClasspath",
-          "testApiElements",
-          "testCompileClasspath" ->
-          "testCompile";
-      default -> configuration;
-    };
-  }
-
-  /** Drops the configuration suffix from {@code group:name:version:configuration}. */
-  @NonNull
-  public static String getArtifactGroupArtifactId(@NonNull String artifact) {
-    java.util.List<String> parts = com.google.common.base.Splitter.on(':').splitToList(artifact);
-    return parts.get(0) + ":" + parts.get(1) + ":" + parts.get(2);
   }
 }

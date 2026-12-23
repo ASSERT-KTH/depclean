@@ -30,11 +30,10 @@
     <plexus-utils.version>4.3.0</plexus-utils.version>
     <maven-plugin-annotations.version>3.16.0</maven-plugin-annotations.version>
     <maven-reporting-api.version>4.1.0</maven-reporting-api.version>
-    <maven-reporting-impl.version>4.0.0</maven-reporting-impl.version>
+    <maven-reporting-impl.version>4.1.0</maven-reporting-impl.version>
     <plexus-xml.version>4.2.2</plexus-xml.version>
 
     <!-- Plugins -->
-    <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
     <maven-plugin-plugin.version>3.16.0</maven-plugin-plugin.version>
 
     <!-- Build settings -->
@@ -198,20 +197,19 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
-        <version>${maven-failsafe-plugin.version}</version>
+        <version>${maven-surefire-plugin.version}</version>
         <configuration>
           <includes>
             <include>**/*IT.java</include>
           </includes>
-          <!-- Each IT forks an isolated mvn build (own project dir, own local repo, own
-               target), so they are safe to run concurrently; threads mostly wait on the
-               forked process, hence a parallelism above the core count. -->
+          <!-- Bound the number of simultaneous Maven JVMs, including compensating workers. -->
           <properties>
             <configurationParameters>
               junit.jupiter.execution.parallel.enabled = true
               junit.jupiter.execution.parallel.mode.default = concurrent
               junit.jupiter.execution.parallel.config.strategy = fixed
               junit.jupiter.execution.parallel.config.fixed.parallelism = 6
+              junit.jupiter.execution.parallel.config.fixed.max-pool-size = 6
             </configurationParameters>
           </properties>
           <!-- Instrument the Maven processes forked by the ITs with the JaCoCo agent -->
@@ -267,19 +265,10 @@
           <goalPrefix>depclean</goalPrefix>
           <skipErrorNoDescriptorsFound>false</skipErrorNoDescriptorsFound>
           <!-- The runtime floor is Java 8 (main sources emit Java 8 bytecode);
-               without this, the plugin-plugin derives 17 from the enforcer's
+               without this, the plugin-plugin derives 21 from the enforcer's
                requireJavaVersion, which is only the BUILD requirement. -->
           <requiredJavaVersion>${java.version}</requiredJavaVersion>
         </configuration>
-        <executions>
-          <execution>
-            <id>mojo-descriptor</id>
-            <goals>
-              <goal>descriptor</goal>
-            </goals>
-            <phase>process-classes</phase>
-          </execution>
-        </executions>
       </plugin>
 
       <!-- Checkstyle-->

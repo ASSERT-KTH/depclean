@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -143,6 +144,7 @@ public final class ClassFiles {
    * @return the fully qualified class name, or null if the file is not the class file of a type
    *     ({@code module-info} and {@code package-info} are descriptors, not types)
    */
+  @Nullable
   public static String toClassName(String path) {
     if (!path.endsWith(CLASS_SUFFIX)) {
       return null;

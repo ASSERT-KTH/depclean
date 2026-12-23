@@ -123,11 +123,13 @@ jobs:
       - name: "Run DepClean on the fixture with Maven ${{ matrix.maven }} on JDK ${{ matrix.java-runtime }}"
         env:
           JAVA_HOME: ${{ env[format('JAVA_HOME_{0}_X64', matrix.java-runtime)] }}
+          # Use the fixture as the Maven base so Java 8 does not load build-only JDK module flags.
+          MAVEN_BASEDIR: ${{ github.workspace }}/.github/smoke/java8
           MVN: ${{ matrix.maven == 'wrapper' && './mvnw' || format('{0}/bin/mvn', steps.runtime-maven.outputs.maven-home) }}
         run: |
           "$MVN" -version
           "$MVN" -ntp -f .github/smoke/java8/pom.xml \
-            package se.kth.castor:depclean-maven-plugin:${{ steps.version.outputs.version }}:depclean \
+            test-compile se.kth.castor:depclean-maven-plugin:${{ steps.version.outputs.version }}:depclean \
             se.kth.castor:depclean-maven-plugin:${{ steps.version.outputs.version }}:report \
             | tee /tmp/depclean-smoke.log
           # Maven 4 prefixes the plugin's stdout with "[INFO] [stdout] ", hence substring matches
@@ -157,6 +159,9 @@ jobs:
           java-version: 25
           distribution: "temurin"
           cache: "maven"
+
+      - name: Test release coordination
+        run: scripts/test-release.sh
 
       - name: "Check version references"
         run: scripts/set-version.sh --check
@@ -192,12 +197,12 @@ jobs:
         with:
           validate-wrappers: true
 
-      - name: Build with maven (Building missing/local dependencies)
-        run: ./mvnw -ntp clean install -DskipTests -q
+      - name: Install the local core for Gradle
+        run: ./mvnw -ntp -pl depclean-core -am clean install -DskipTests -q
 
       - name: Build with Gradle
         working-directory: ./depclean-gradle-plugin
-        run: ./gradlew clean build -PtestJavaVersion=${{ matrix.test-java }}
+        run: ./gradlew clean build --warning-mode fail -PtestJavaVersion=${{ matrix.test-java }}
 
       - name: "Codecov (gradle plugin)"
         if: matrix.test-java == 25 && github.repository == 'ASSERT-KTH/depclean'

@@ -37,7 +37,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import se.kth.depclean.core.analysis.DependencyTypes;
 import se.kth.depclean.core.analysis.graph.ClassUsageGraph;
 import se.kth.depclean.core.analysis.graph.DependencyGraph;
@@ -59,6 +59,7 @@ public final class ProjectDependencyAnalysis {
   private final Set<Dependency> unusedInheritedTransitiveDependencies;
   private final Set<Dependency> ignoredDependencies;
   private final Map<Dependency, DependencyTypes> dependencyClassesMap;
+  private final Map<String, Dependency> dependenciesByCoordinate = new HashMap<>();
   private final DependencyGraph dependencyGraph;
   private final ClassUsageGraph classUsageGraph;
   private final Set<Dependency> dependenciesUsedOnlyByTests;
@@ -175,6 +176,16 @@ public final class ProjectDependencyAnalysis {
         ImmutableSet.copyOf(unusedInheritedTransitiveDependencies);
     this.ignoredDependencies = ImmutableSet.copyOf(ignoredDependencies);
     this.dependencyClassesMap = dependencyClassesMap;
+    for (Dependency dependency : dependencyClassesMap.keySet()) {
+      String gav =
+          dependency.getGroupId()
+              + ":"
+              + dependency.getDependencyId()
+              + ":"
+              + dependency.getVersion();
+      dependenciesByCoordinate.putIfAbsent(gav, dependency);
+      dependenciesByCoordinate.put(dependency.toString(), dependency);
+    }
     this.dependencyGraph = dependencyGraph;
   }
 
@@ -428,15 +439,14 @@ public final class ProjectDependencyAnalysis {
   /**
    * Calculates information about the dependency once analysed.
    *
-   * @param coordinate the dependency coordinate (groupId:dependencyId:version)
+   * @param coordinate the dependency coordinate (groupId:dependencyId:version, optionally with
+   *     scope)
    * @return the information about the dependency
    */
   @Nullable
   public DependencyAnalysisInfo getDependencyInfo(String coordinate) {
-    Dependency dependency;
-    try {
-      dependency = findByCoordinates(coordinate);
-    } catch (RuntimeException e) {
+    Dependency dependency = dependenciesByCoordinate.get(coordinate);
+    if (dependency == null) {
       return null;
     }
     DependencyTypes dependencyTypes = dependencyClassesMap.get(dependency);
@@ -482,14 +492,6 @@ public final class ProjectDependencyAnalysis {
     return dependencies.stream()
         .map(this::toDebloatedDependency)
         .collect(ImmutableSet.toImmutableSet());
-  }
-
-  private Dependency findByCoordinates(String coordinate) {
-    return dependencyClassesMap.keySet().stream()
-        .filter(dc -> dc.toString().contains(coordinate))
-        .findFirst()
-        .orElseThrow(
-            () -> new RuntimeException("Unable to find " + coordinate + " in dependencies"));
   }
 
   private SortedSet<String> toValue(Set<ClassName> types) {

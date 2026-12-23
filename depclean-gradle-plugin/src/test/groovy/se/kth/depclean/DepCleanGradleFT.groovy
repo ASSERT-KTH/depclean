@@ -1,5 +1,7 @@
 package se.kth.depclean
 
+import se.kth.depclean.core.model.Dependency
+import se.kth.depclean.core.analysis.model.DebloatedDependency
 import org.gradle.testfixtures.ProjectBuilder
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
@@ -96,7 +98,9 @@ class DepCleanGradleFT extends Specification {
         assert checkTaskOutcome(buildResult.task(":build").getOutcome())
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
-        assert generatedDebloatedDependenciesDotGradle.exists()
+        assert generatedDebloatedDependenciesDotGradle.text.contains("implementation('com.fasterxml.jackson.core:jackson-core:2.22.4')")
+        assert !generatedDebloatedDependenciesDotGradle.text.contains('jackson-databind')
+        assert !generatedDebloatedDependenciesDotGradle.text.contains('mapstruct')
         FileUtils.forceDelete(new File(projectPath3 + "/build"))
     }
 
@@ -111,11 +115,11 @@ class DepCleanGradleFT extends Specification {
 
         when:
         project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
-        BuildResult buildResult = createRunner(json_should_be_correct, "build")
+        BuildResult buildResult = createRunner(json_should_be_correct, "testClasses")
         BuildResult debloatResult = createRunner(json_should_be_correct, "debloat")
 
         then:
-        assert checkTaskOutcome(buildResult.task(":build").getOutcome())
+        assert checkTaskOutcome(buildResult.task(":testClasses").getOutcome())
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
         assert generatedResultDotJson.exists()
@@ -126,11 +130,23 @@ class DepCleanGradleFT extends Specification {
         assert report.children.every { !it.containsKey("omitted") }
         assert report.children.find { it.artifactId == "commons-codec" }.usage.mainClasses == ["org.UseCommonsCodec"]
 
+        def testOnly = report.children.find { it.artifactId == "commons-io" }
+        assert testOnly.usedOnlyByTests
+        assert testOnly.usage.testClasses == ["org.TargetDependencyExample"]
+        assert testOnly.usedTypes.contains("org.apache.commons.io.FileUtils")
+        assert testOnly.allTypes.size() == testOnly.typeCount
+
         and: "the class-usage CSV lists each edge once, under the dependency owning its target"
         List<String> lines = generatedClassUsageCsv.readLines()
         assert lines[0] == "OriginClass,TargetClass,Dependency"
         List<String> edges = lines.drop(1)
-        assert !edges.isEmpty()
+        assert edges.any { it.contains("TargetDependencyExample,org.apache.commons.io.FileUtils,") }
+        def canonicalEdges = new File(json_should_be_correct, "build/depclean-callgraph.csv").readLines()
+        assert canonicalEdges.first() == "OriginClass,TargetClass,TargetDependency"
+        assert canonicalEdges.drop(1).any { it.endsWith("," + testOnly.id) }
+        assert report.id == "org.foo.bar:foobar:jar:1.0.0-SNAPSHOT:null"
+        assert report.children.every { it.parent == "org.foo.bar:foobar:jar:1.0.0-SNAPSHOT" }
+        assert report.allTypes == [] && report.usedTypes == []
         assert edges.every { it.split(",").length == 3 }
         assert edges.size() == edges.toSet().size()
         // JDK classes belong to no dependency, so they never appear as targets
@@ -218,6 +234,127 @@ class DepCleanGradleFT extends Specification {
         originalOutputFile7.write(debloatResult.getOutput())
         assert compareOutputs(expectedOutputFile7, originalOutputFile7)
         FileUtils.forceDelete(new File(projectPath7 + "/build"))
+    }
+
+    def "read-only report escapes project names and ignores failure and write options"() {
+        given:
+        File dir = java.nio.file.Files.createTempDirectory("depclean-report").toFile()
+        new File(dir, "settings.gradle").text = "rootProject.name = 'a&b'"
+        new File(dir, "build.gradle").text = """
+            plugins {
+                id 'java'
+                id 'se.kth.castor.depclean-gradle-plugin'
+            }
+            repositories { mavenCentral() }
+            dependencies { implementation 'commons-io:commons-io:2.22.0' }
+            depclean {
+                failIfUnusedDirect = true
+                createResultJson = true
+                createBuildDebloated = true
+            }
+        """
+
+        when:
+        createRunner(dir, "depcleanReport")
+        def html = new File(dir, "build/reports/depclean.html").getText("UTF-8")
+
+        then:
+        html.contains("a&amp;b")
+        html.contains("Potentially unused direct (1)")
+        html.contains("commons-io:commons-io:2.22.0:compile")
+        !new File(dir, "build/depclean-results.json").exists()
+        !new File(dir, "debloated-dependencies.gradle").exists()
+
+        when: 'the analysis task honors the same build failure policy'
+        def failed = GradleRunner.create()
+                .withProjectDir(dir)
+                .withPluginClasspath()
+                .withArguments("debloat")
+                .withDebug(true)
+                .buildAndFail()
+
+        then:
+        failed.task(":debloat").outcome == TaskOutcome.FAILED
+        failed.output.contains("Build failed due to unused direct dependencies")
+        !new File(dir, "build/depclean-results.json").exists()
+
+        cleanup:
+        dir.deleteDir()
+    }
+
+    def "generated Gradle dependencies exclude unused children in stable order"() {
+        given:
+        def root = new Dependency("example", "lib", "1", "testCompile", null)
+        def children = ["z", "a"].collect { new Dependency("example", it, "1", "compile", null) }
+        def used = new DebloatedDependency(root, children as Set)
+
+        expect:
+        GradleDependencyManager.dependenciesBlock([used] as Set) == """dependencies {
+    testImplementation('example:lib:1') {
+        exclude group: 'example', module: 'a'
+        exclude group: 'example', module: 'z'
+    }
+}
+"""
+    }
+
+    def "Gradle keeps legacy options while supporting separate inherited failure policies"() {
+        given:
+        def extension = new DepCleanGradlePluginExtension()
+        extension.ignoreDependency = ["old"]
+        extension.ignoreDependencies = ["new"]
+        extension.ignoreTest = true
+        extension.createClassUsageCsv = true
+        extension.failIfUnusedInheritedDirect = true
+
+        expect:
+        extension.getIgnoreDependencies() == ["old", "new"] as Set
+        extension.isIgnoreTests()
+        extension.isCreateCallGraphCsv()
+        extension.isFailIfUnusedInheritedDirect()
+        !extension.isFailIfUnusedInheritedTransitive()
+
+        when:
+        extension.failIfUnusedInherited = true
+
+        then:
+        extension.isFailIfUnusedInheritedDirect()
+        extension.isFailIfUnusedInheritedTransitive()
+    }
+
+    def "Ignoring #name preserves the other classpaths"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.plugins.apply("java")
+        def extension = new DepCleanGradlePluginExtension()
+        extension.ignoreConfiguration = [name]
+
+        expect:
+        DepCleanGradlePlugin.analysisConfigurations(project, extension)*.name.toSet() == remaining.toSet()
+
+        where:
+        name                   | remaining
+        "compileClasspath"     | ["runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath"]
+        "testRuntimeClasspath" | ["compileClasspath", "runtimeClasspath", "testCompileClasspath"]
+        "compile"              | ["testCompileClasspath", "testRuntimeClasspath"]
+        "testCompile"          | ["compileClasspath", "runtimeClasspath"]
+    }
+
+    def "Skipping avoids resolving dependencies and registering reports"() {
+        given:
+        def project = ProjectBuilder.builder().build()
+        project.plugins.apply("java")
+        project.plugins.apply("se.kth.castor.depclean-gradle-plugin")
+        project.depclean.skipDepClean = true
+        project.depclean.createResultJson = true
+
+        when:
+        def task = project.tasks.getByName("debloat")
+
+        then:
+        task.analysisInputs.files.empty
+        task.analysisOutputs.files.empty
+        project.configurations.every { it.state.name() == "UNRESOLVED" }
     }
 
     private static BuildResult createRunner(File project, String argument) {

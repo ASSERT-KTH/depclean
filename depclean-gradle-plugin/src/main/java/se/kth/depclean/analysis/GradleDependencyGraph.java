@@ -17,6 +17,9 @@ import se.kth.depclean.core.model.Dependency;
 /** Gradle's resolved configurations represented as the dependency graph used by depclean-core. */
 public final class GradleDependencyGraph implements DependencyGraph {
 
+  private record Module(String group, String name, String version) {}
+
+  private final Map<Module, Dependency> compileDependencies = new HashMap<>();
   private final Dependency project;
   private final Set<Dependency> all = new HashSet<>();
   private final Set<Dependency> direct = new HashSet<>();
@@ -25,7 +28,11 @@ public final class GradleDependencyGraph implements DependencyGraph {
   private final Set<Dependency> inheritedTransitive = new HashSet<>();
   private final Map<Dependency, Set<Dependency>> children = new HashMap<>();
 
-  /** Recreates the dependency graph from the serializable task snapshot. */
+  /**
+   * Recreates the dependency graph from the serializable task snapshot.
+   *
+   * @param snapshot the serialized dependency nodes and edges
+   */
   public GradleDependencyGraph(JsonObject snapshot) {
     JsonObject projectJson = snapshot.getAsJsonObject("projectDependency");
     this.project = dependency(projectJson);
@@ -63,6 +70,13 @@ public final class GradleDependencyGraph implements DependencyGraph {
     inheritedTransitive.removeAll(transitive);
   }
 
+  /**
+   * Collects dependencies from the selected classpaths.
+   *
+   * @param project the project under analysis
+   * @param configurations resolvable classpaths after applying filters
+   * @param selfDeclaredModules group and module names declared in this project
+   */
   public GradleDependencyGraph(
       org.gradle.api.Project project,
       Set<Configuration> configurations,
@@ -144,7 +158,11 @@ public final class GradleDependencyGraph implements DependencyGraph {
     return configuration;
   }
 
-  /** Adds a dependency graph snapshot to a task input. */
+  /**
+   * Adds a dependency graph snapshot to a task input.
+   *
+   * @param snapshot the task input to populate
+   */
   public void writeSnapshot(JsonObject snapshot) {
     JsonObject projectJson = new JsonObject();
     writeDependency(projectJson, project);
@@ -173,7 +191,10 @@ public final class GradleDependencyGraph implements DependencyGraph {
   }
 
   private void addDependencies(JsonArray result, Set<Dependency> dependencies, String category) {
-    for (Dependency dependency : dependencies) {
+    for (Dependency dependency :
+        dependencies.stream()
+            .sorted(java.util.Comparator.comparing(Dependency::toString))
+            .toList()) {
       JsonObject item = new JsonObject();
       writeDependency(item, dependency);
       item.addProperty("category", category);
@@ -207,26 +228,16 @@ public final class GradleDependencyGraph implements DependencyGraph {
       ResolvedDependency node, String scope, Set<Dependency> category) {
     Set<Dependency> result = new HashSet<>();
     for (ResolvedArtifact artifact : node.getModuleArtifacts()) {
-      Dependency dependency =
-          new Dependency(
-              artifact.getModuleVersion().getId().getGroup(),
-              artifact.getName(),
-              artifact.getModuleVersion().getId().getVersion(),
-              scope,
-              artifact.getFile());
-      if (scope.equals("testCompile")) {
-        Dependency compileDependency =
-            all.stream()
-                .filter(existing -> "compile".equals(existing.getScope()))
-                .filter(existing -> existing.getGroupId().equals(dependency.getGroupId()))
-                .filter(existing -> existing.getDependencyId().equals(dependency.getDependencyId()))
-                .filter(existing -> existing.getVersion().equals(dependency.getVersion()))
-                .findFirst()
-                .orElse(null);
-        if (compileDependency != null) {
-          category.add(compileDependency);
-          result.add(compileDependency);
-          continue;
+      var id = artifact.getModuleVersion().getId();
+      Module module = new Module(id.getGroup(), artifact.getName(), id.getVersion());
+      // Main classpaths are visited first. A test classpath also contains the main dependencies.
+      Dependency dependency = "testCompile".equals(scope) ? compileDependencies.get(module) : null;
+      if (dependency == null) {
+        dependency =
+            new Dependency(
+                module.group(), module.name(), module.version(), scope, artifact.getFile());
+        if ("compile".equals(scope)) {
+          compileDependencies.putIfAbsent(module, dependency);
         }
       }
       category.add(dependency);

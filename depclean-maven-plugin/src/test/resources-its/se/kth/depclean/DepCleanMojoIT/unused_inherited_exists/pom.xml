@@ -3,9 +3,10 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>org.apache.commons</groupId>
-    <artifactId>commons-math-parent</artifactId>
-    <version>4.0-beta1</version>
+    <groupId>org.foo.bar</groupId>
+    <artifactId>fixture-parent</artifactId>
+    <version>1</version>
+    <relativePath>parent.xml</relativePath>
   </parent>
 
   <groupId>org.foo.bar</groupId>
@@ -17,8 +18,7 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <maven.compiler.source>11</maven.compiler.source>
-    <maven.compiler.target>11</maven.compiler.target>
+    <maven.compiler.release>11</maven.compiler.release>
   </properties>
 
   <dependencies>
@@ -30,20 +30,6 @@
   </dependencies>
   <build>
     <plugins>
-      <plugin>
-        <groupId>com.soebes.itf.jupiter.extension</groupId>
-        <artifactId>itf-failure-plugin</artifactId>
-        <version>0.13.1</version>
-        <executions>
-          <execution>
-            <id>first_very_simple</id>
-            <goals>
-              <goal>failure</goal>
-            </goals>
-            <phase>initialize</phase>
-          </execution>
-        </executions>
-      </plugin>
       <plugin>
         <groupId>se.kth.castor</groupId>
         <artifactId>depclean-maven-plugin</artifactId>

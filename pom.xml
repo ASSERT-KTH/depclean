@@ -34,7 +34,6 @@
     <maven-core.version>3.10.3</maven-core.version>
     <nullaway.version>0.14.4</nullaway.version>
     <slf4j.version>2.0.20</slf4j.version>
-    <spotbugs-annotations.version>4.10.5</spotbugs-annotations.version>
 
     <!-- Plugins -->
     <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
@@ -42,14 +41,13 @@
     <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
     <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
-    <extra-enforcer-rules.version>1.13.0</extra-enforcer-rules.version>
+    <extra-enforcer-rules.version>1.14.0</extra-enforcer-rules.version>
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-project-info-reports-plugin.version>3.9.0</maven-project-info-reports-plugin.version>
-    <maven-release-plugin.version>3.3.1</maven-release-plugin.version>
     <maven-site-plugin.version>3.22.0</maven-site-plugin.version>
     <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
-    <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+    <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
     <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
     <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
     <!-- Pin the formatter so spotless minor bumps can't silently change formatting (spotless docs recommend this) -->
@@ -68,14 +66,6 @@
 
   <!-- List of global dependencies -->
   <dependencies>
-    <!-- Utils -->
-    <dependency>
-      <groupId>com.github.spotbugs</groupId>
-      <artifactId>spotbugs-annotations</artifactId>
-      <version>${spotbugs-annotations.version}</version>
-      <scope>provided</scope>
-    </dependency>
-
     <!-- Logging: only the API, the binding is provided by the host build tool (Maven or Gradle) -->
     <dependency>
       <groupId>org.slf4j</groupId>
@@ -141,7 +131,7 @@
                   <version>[3.9,)</version>
                 </requireMavenVersion>
                 <requireJavaVersion>
-                  <version>[17,)</version>
+                  <version>[21,)</version>
                 </requireJavaVersion>
                 <enforceBytecodeVersion>
                   <maxJdkVersion>1.8</maxJdkVersion>
@@ -249,9 +239,8 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven-surefire-plugin.version}</version>
         <configuration>
-          <excludes>
-            <exclude>**/resources/**/*.java</exclude>
-          </excludes>
+          <!-- Keep diagnostics from malformed input tests alongside the test reports. -->
+          <redirectTestOutputToFile>true</redirectTestOutputToFile>
         </configuration>
       </plugin>
 
@@ -397,19 +386,6 @@
             </configuration>
           </plugin>
 
-          <!-- Performing a release deployment with the Maven Release Plugin -->
-          <!-- see https://central.sonatype.org/publish/publish-portal-maven/ -->
-          <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-release-plugin</artifactId>
-            <version>${maven-release-plugin.version}</version>
-            <configuration>
-              <autoVersionSubmodules>true</autoVersionSubmodules>
-              <useReleaseProfile>false</useReleaseProfile>
-              <releaseProfiles>release</releaseProfiles>
-              <goals>deploy</goals>
-            </configuration>
-          </plugin>
         </plugins>
       </build>
     </profile>

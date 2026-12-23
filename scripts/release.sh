@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #
-# Drives a DepClean release end to end, one step at a time.
+# Drives a DepClean release end to end, with separate commands for resuming.
+#
+#   scripts/release.sh release <X.Y.Z>   prepare, wait for merge, deploy, wait for approval, finish
 #
 #   scripts/release.sh prepare <X.Y.Z>   bump every version reference, sanity-build, open the release PR
 #   scripts/release.sh publish <X.Y.Z>   dispatch the Deploy workflow on master and wait for it
@@ -56,8 +58,9 @@ require_clean_master() {
 open_pr() {
   local branch=$1 title=$2 body=$3
   run git push --set-upstream origin "$branch"
-  run gh pr create --repo "$REPO" --base master --head "$(origin_owner):$branch" \
-    --title "$title" --body "$body"
+  pr_url=$(run gh pr create --repo "$REPO" --base master --head "$(origin_owner):$branch" \
+    --title "$title" --body "$body")
+  echo "$pr_url"
 }
 
 next_snapshot() {
@@ -82,33 +85,35 @@ cmd_prepare() {
   run ./mvnw -ntp -q clean install -DskipTests
   run ./depclean-gradle-plugin/gradlew -p depclean-gradle-plugin -q build -x test
 
-  run git add -A
+  run git add -u
   run git commit -m "release: bump version to $v"
   open_pr "$branch" "release: bump version to $v" \
 "Prepares the $v release: every version reference is set to \`$v\` via \`scripts/set-version.sh\`.
 
-After merging, run \`scripts/release.sh publish $v\`."
+For a manual deployment after merge, run \`scripts/release.sh publish $v\`."
 }
 
 cmd_publish() {
-  local v=$1 prev run_id url
+  local v=$1 run_id url
   require_clean_master
   [[ "$(pom_version)" == "$v" ]] || die "master pom.xml is at $(pom_version), not $v; merge the release PR first"
-  ! git ls-remote --exit-code --tags "$REPO_URL" "refs/tags/$v" >/dev/null || die "tag $v already exists on $REPO"
-  prev=$(gh release list --repo "$REPO" --exclude-drafts --exclude-pre-releases --limit 1 \
-         --json tagName --jq '.[0].tagName')
-  [[ -n "$prev" ]] || die "could not determine previous release"
-  info "dispatching Deploy on $REPO master: previousVersion=$prev newVersion=$v"
-  run gh workflow run deploy.yml --repo "$REPO" --ref master -f previousVersion="$prev" -f newVersion="$v"
-  [[ $DRY_RUN -eq 0 ]] || return 0
-
-  sleep 10
-  run_id=$(gh run list --repo "$REPO" --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId')
-  url=$(gh run view "$run_id" --repo "$REPO" --json url --jq .url)
+  local tags
+  tags=$(git ls-remote --tags "$REPO_URL" "refs/tags/$v")
+  [[ -z "$tags" ]] || die "tag $v already exists on $REPO"
+  info "dispatching Deploy on $REPO master for $v"
+  run_id=$(run gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+    "repos/$REPO/actions/workflows/deploy.yml/dispatches" \
+    -f ref=master -f "inputs[newVersion]=$v" --jq .workflow_run_id)
+  if [[ $DRY_RUN -eq 1 ]]; then
+    echo "$run_id"
+    return
+  fi
+  [[ "$run_id" =~ ^[0-9]+$ ]] || die "missing Deploy run ID; check Actions before retrying"
+  url="https://github.com/$REPO/actions/runs/$run_id"
   info "run started: $url"
   info "approve it in the 'release' environment when prompted; waiting for completion..."
   if gh run watch "$run_id" --repo "$REPO" --exit-status >/dev/null 2>&1; then
-    info "Deploy succeeded. Next: scripts/release.sh finish $v"
+    info "Deploy succeeded for $v"
   else
     die "Deploy run failed or was cancelled: $url"
   fi
@@ -126,27 +131,51 @@ cmd_finish() {
   done
   ((i < 60)) || die "$v not visible on Maven Central after 60 minutes"
 
-  info "publishing draft GitHub release $v"
-  run gh release edit "$v" --repo "$REPO" --draft=false --latest
-
-  # Deploy pushed a README commit to master, so re-sync before branching.
+  # Verify the checkout before changing the public release.
   [[ -z "$(git status --porcelain)" ]] || die "working tree is not clean"
   [[ "$(git branch --show-current)" == master ]] || die "must be on master"
   git fetch --quiet "$REPO_URL" master
   run git merge --ff-only FETCH_HEAD
 
+  [[ "$DRY_RUN" == 1 || "$(pom_version)" == "$v" ]] || die "master is no longer at $v"
+  info "publishing draft GitHub release $v"
+  run gh release edit "$v" --repo "$REPO" --draft=false --latest
   next=$(next_snapshot "$v")
   branch="chore/next-snapshot-$next"
   info "bumping to $next"
   run git switch -c "$branch"
   run scripts/set-version.sh "$next"
-  run git add -A
+  run git add -u
   run git commit -m "chore: bump version to $next"
   open_pr "$branch" "chore: bump version to $next" \
 "Post-release housekeeping after $v: all version references move to \`$next\` via \`scripts/set-version.sh\`."
 }
 
 # ---------------------------------------------------------------------------
+
+cmd_release() {
+  local v=$1 state
+  cmd_prepare "$v"
+  info "waiting for the release PR to be reviewed and merged"
+  if [[ $DRY_RUN == 1 ]]; then
+    info "after merge: deploy $v, wait for approval and Central, then open $(next_snapshot "$v") PR"
+    return
+  fi
+  while true; do
+    state=$(gh pr view "$pr_url" --json state --jq .state)
+    case "$state" in
+      MERGED) break ;;
+      OPEN) sleep 20 ;;
+      *) die "release PR was not merged ($state)" ;;
+    esac
+  done
+  [[ -z "$(git status --porcelain)" ]] || die "working tree changed while waiting"
+  git switch master
+  git fetch --quiet "$REPO_URL" master
+  git merge --ff-only FETCH_HEAD
+  cmd_publish "$v"
+  cmd_finish "$v"
+}
 
 args=()
 for a in "$@"; do
@@ -160,7 +189,7 @@ set -- "${args[@]+"${args[@]}"}"
 cmd=${1:-}
 version=${2:-}
 case "$cmd" in
-  prepare|publish|finish)
+  release|prepare|publish|finish)
     [[ $# -eq 2 ]] || die "usage: $0 $cmd <X.Y.Z> [--dry-run]"
     [[ "$version" =~ $RELEASE_RE ]] || die "invalid release version '$version' (expected X.Y.Z)"
     need gh; need git
@@ -172,6 +201,6 @@ case "$cmd" in
     [[ -n "$cmd" ]] || exit 1
     ;;
   *)
-    die "unknown command '$cmd' (prepare|publish|finish)"
+    die "unknown command '$cmd' (release|prepare|publish|finish)"
     ;;
 esac

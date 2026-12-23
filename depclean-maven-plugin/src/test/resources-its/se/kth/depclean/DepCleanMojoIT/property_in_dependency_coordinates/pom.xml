@@ -11,8 +11,7 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <maven.compiler.source>17</maven.compiler.source>
-    <maven.compiler.target>17</maven.compiler.target>
+    <maven.compiler.release>17</maven.compiler.release>
     <!-- Properties used in dependency coordinates, see https://github.com/ASSERT-KTH/depclean/issues/399.
          Names must not collide with properties of the DepClean build itself, because the
          integration-test framework filters this pom with the outer build's properties. -->

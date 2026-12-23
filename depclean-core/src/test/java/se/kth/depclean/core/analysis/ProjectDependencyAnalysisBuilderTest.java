@@ -9,6 +9,20 @@ import se.kth.depclean.core.model.ProjectContext;
 class ProjectDependencyAnalysisBuilderTest implements ProjectContextCreator {
 
   @Test
+  void reportLookupRequiresCompleteCoordinates() {
+    ProjectContext context = createContext();
+    var analysis =
+        new ProjectDependencyAnalysisBuilder(context, new ActualUsedClasses(context)).analyse();
+    String scoped = COMMONS_IO_DEPENDENCY.toString();
+    String gav = scoped.substring(0, scoped.lastIndexOf(':'));
+    assertThat(analysis.getDependencyInfo(gav))
+        .isNotNull()
+        .isEqualTo(analysis.getDependencyInfo(scoped));
+    assertThat(analysis.getDependencyInfo(gav.substring(1))).isNull();
+    assertThat(analysis.getDependencyInfo(gav.substring(0, gav.length() - 1))).isNull();
+  }
+
+  @Test
   void shouldFindOneUsedDirectDependency() {
     final ProjectContext context = createContext();
     final ActualUsedClasses actualUsedClasses = new ActualUsedClasses(context);

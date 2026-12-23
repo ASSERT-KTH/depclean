@@ -7,11 +7,6 @@ group = 'org.foo.bar'
 version = '1.0.0-SNAPSHOT'
 description = 'foobar'
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-}
-
 repositories {
     mavenLocal()
     mavenCentral()
@@ -24,10 +19,13 @@ dependencies {
 }
 
 tasks.withType(JavaCompile).configureEach {
+    options.release = 17
     options.encoding = 'UTF-8'
 }
 
 depclean {
     createResultJson = true
+    includeTypeLists = true
+    forkJvm = true
     createClassUsageCsv = true
 }
