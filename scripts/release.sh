@@ -8,7 +8,8 @@
 #   scripts/release.sh publish <X.Y.Z>   dispatch the Deploy workflow on master and wait for it
 #   scripts/release.sh finish  <X.Y.Z>   publish the draft GitHub release, open the next-SNAPSHOT PR
 #
-# Options:  --dry-run   print the commands that would change something instead of running them
+# Options:  --maven-only   explicitly omit the Gradle plugin
+#           --dry-run   print the commands that would change something instead of running them
 # Env:      DEPCLEAN_REPO   GitHub repository to release from (default: ASSERT-KTH/depclean)
 #
 # Flow: prepare -> merge the PR -> publish -> approve the run in the `release`
@@ -22,6 +23,7 @@ REPO_URL="https://github.com/$REPO.git"
 CENTRAL_BASE="https://repo1.maven.org/maven2/se/kth/castor/depclean-maven-plugin"
 RELEASE_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 DRY_RUN=0
+MAVEN_ONLY=false
 
 die()  { echo "error: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
@@ -82,7 +84,7 @@ cmd_prepare() {
   run scripts/set-version.sh "$v"
 
   info "sanity build (no tests)"
-  run ./mvnw -ntp -q clean install -DskipTests
+  run ./mvnw -ntp -q clean install -DskipTests -DskipITs
   run ./depclean-gradle-plugin/gradlew -p depclean-gradle-plugin -q build -x test
 
   run git add -u
@@ -104,7 +106,7 @@ cmd_publish() {
   info "dispatching Deploy on $REPO master for $v"
   run_id=$(run gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
     "repos/$REPO/actions/workflows/deploy.yml/dispatches" \
-    -f ref=master -f "inputs[expectedSha]=$expected" -f "inputs[newVersion]=$v" --jq .workflow_run_id)
+    -f ref=master -F "inputs[mavenOnly]=$MAVEN_ONLY" -f "inputs[expectedSha]=$expected" -f "inputs[newVersion]=$v" --jq .workflow_run_id)
   if [[ $DRY_RUN -eq 1 ]]; then
     echo "$run_id"
     return
@@ -121,16 +123,21 @@ cmd_publish() {
 }
 
 cmd_finish() {
-  local v=$1 next branch
+  local v=$1 next branch existing draft
   need curl
-  info "waiting for $v on Maven Central"
+  local marker=se.kth.castor.depclean-gradle-plugin.gradle.plugin
+  local portal=https://plugins.gradle.org/m2/se/kth/castor/depclean-gradle-plugin
+  info "waiting for published artifacts for $v"
   local i
   for ((i = 0; i < 60; i++)); do
-    curl --connect-timeout 10 --max-time 30 -fsIL "$CENTRAL_BASE/$v/depclean-maven-plugin-$v.pom" -o /dev/null && break
+    if curl --connect-timeout 10 --max-time 30 -fsIL "$CENTRAL_BASE/$v/depclean-maven-plugin-$v.pom" -o /dev/null &&
+      { [[ $MAVEN_ONLY == true ]] || curl --connect-timeout 10 --max-time 30 -fsIL "$portal/$marker/$v/$marker-$v.pom" -o /dev/null; }; then
+      break
+    fi
     [[ $DRY_RUN -eq 0 ]] || break
     sleep 60
   done
-  ((i < 60)) || die "$v not visible on Maven Central after 60 minutes"
+  ((i < 60)) || die "$v missing published artifacts after 60 attempts"
 
   # Verify the checkout before changing the public release.
   [[ -z "$(git status --porcelain)" ]] || die "working tree is not clean"
@@ -144,10 +151,24 @@ cmd_finish() {
     [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$(git rev-parse HEAD)" ]] \
       || die "release tag $v does not match master"
   fi
-  info "publishing draft GitHub release $v"
-  run gh release edit "$v" --repo "$REPO" --draft=false --latest
+  if [[ $DRY_RUN == 0 ]]; then
+    draft=$(gh release view "$v" --repo "$REPO" --json isDraft --jq .isDraft)
+    [[ $draft == true || $draft == false ]] || die "unknown release state"
+  fi
+  if [[ $DRY_RUN == 1 || $draft == true ]]; then
+    info "publishing draft GitHub release $v"
+    run gh release edit "$v" --repo "$REPO" --draft=false --latest
+  fi
   next=$(next_snapshot "$v")
   branch="chore/next-snapshot-$next"
+  if [[ $DRY_RUN == 0 ]]; then
+    existing=$(gh pr list --repo "$REPO" --base master --head "$branch" --state open \
+      --json headRepositoryOwner,url --jq ".[] | select(.headRepositoryOwner.login == \"$(origin_owner)\") | .url")
+    if [[ -n $existing ]]; then
+      info "snapshot PR already open at $existing"
+      return
+    fi
+  fi
   info "bumping to $next"
   run git switch -c "$branch"
   run scripts/set-version.sh "$next"
@@ -167,7 +188,9 @@ cmd_release() {
     info "after merge: deploy $v, wait for approval and Central, then open $(next_snapshot "$v") PR"
     return
   fi
+  local deadline=$((SECONDS + 86400))
   while true; do
+    (( SECONDS < deadline )) || die "review timed out. After merge, resume with publish $v"
     state=$(gh pr view "$pr_url" --json state --jq .state)
     case "$state" in
       MERGED) break ;;
@@ -188,6 +211,7 @@ cmd_release() {
 args=()
 for a in "$@"; do
   case "$a" in
+    --maven-only) MAVEN_ONLY=true ;;
     --dry-run) DRY_RUN=1 ;;
     *) args+=("$a") ;;
   esac
