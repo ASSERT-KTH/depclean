@@ -6,7 +6,10 @@ coverage:
   round: down
   range: "70...100"
   status:
-    patch: off
+    patch:
+      default:
+        target: 80%
+        informational: true
     project:
       default:
         # The repo total mixes modules with very different coverage levels

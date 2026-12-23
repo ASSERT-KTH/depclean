@@ -27,8 +27,8 @@ runs:
         install_dir="${RUNNER_TEMP}/maven-${VERSION}"
         mkdir -p "${install_dir}"
         cd "${install_dir}"
-        curl -fsSL --retry 3 -o "${archive}" "${base}/${archive}"
-        curl -fsSL --retry 3 -o "${archive}.sha512" "${base}/${archive}.sha512"
+        curl -fsSL --retry 6 --retry-max-time 180 -o "${archive}" "${base}/${archive}"
+        curl -fsSL --retry 6 --retry-max-time 180 -o "${archive}.sha512" "${base}/${archive}.sha512"
         echo "$(cat "${archive}.sha512")  ${archive}" | sha512sum -c -
         unzip -q "${archive}"
         maven_home="${install_dir}/apache-maven-${VERSION}"
