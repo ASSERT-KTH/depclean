@@ -111,6 +111,12 @@ class DepCleanGradleFT extends Specification {
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
         assert generatedResultDotJson.exists()
+        if (Boolean.getBoolean("depclean.configurationCacheTest")) {
+            assert generatedResultDotJson.delete()
+            def replay = createRunner(json_should_be_correct, "debloat")
+            assert replay.output.contains("Reusing configuration cache")
+            assert generatedResultDotJson.exists()
+        }
 
         and: "the Gradle report uses the shared depclean JSON node format"
         def report = new JsonSlurper().parse(generatedResultDotJson)
@@ -350,7 +356,8 @@ class DepCleanGradleFT extends Specification {
 
     private static BuildResult createRunner(File project, String argument) {
         List<String> arguments = [argument]
-        if (Boolean.getBoolean("depclean.configurationCacheTest")) {
+        boolean cacheTest = Boolean.getBoolean("depclean.configurationCacheTest")
+        if (cacheTest) {
             arguments.add("--configuration-cache")
         }
         BuildResult result = GradleRunner.create()
@@ -358,7 +365,8 @@ class DepCleanGradleFT extends Specification {
                 // The plugin under test comes from this build, not from a published artifact
                 .withPluginClasspath()
                 .withArguments(arguments)
-                .withDebug(true)
+                // Use a real daemon for cache tests so the fork receives the original plugin classpath.
+                .withDebug(!cacheTest)
                 .build()
         return result
     }
