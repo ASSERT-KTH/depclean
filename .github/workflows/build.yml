@@ -87,7 +87,7 @@ jobs:
       - name: Install and stage reactor modules
         id: package
         run: |
-          ./mvnw -ntp clean install -DskipTests -DskipITs
+          ./mvnw -ntp clean install -Pcheck-api -Dmaven.compiler.failOnWarning=true -DskipTests -DskipITs
           version=$(./mvnw -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           for module in depclean-parent-pom depclean-core depclean-maven-plugin; do
@@ -260,3 +260,8 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./depclean-gradle-plugin/build/reports/jacoco/test/jacocoTestReport.xml
           flags: gradleplugin
+
+      - name: Exercise configuration-cache storage and reuse
+        if: matrix.test-java == 21
+        working-directory: ./depclean-gradle-plugin
+        run: ./gradlew test -PconfigurationCacheTest -PtestJavaVersion=21 --no-build-cache --warning-mode fail

@@ -21,7 +21,7 @@ This is close to what CI runs (`./mvnw clean verify`) and executes unit tests, i
 
 ### Checking core compatibility
 
-Run `./mvnw -ntp -Pcheck-api -pl depclean-core -am verify` to compare the core JAR with
+CI compares the core API during artifact packaging. Run `./mvnw -ntp -Pcheck-api -pl depclean-core -am verify` to compare the core JAR with
 2.4.1. Override the reference release with `-Dapi.baseline=X.Y.Z`. Binary incompatibilities
 fail verification. Review source changes in `depclean-core/target/japicmp/japicmp.html`.
 Normal builds also check that dependency resolution satisfies transitive version requirements.
@@ -35,6 +35,10 @@ Gradle TestKit loads this checkout via `withPluginClasspath()`. Install the matc
 cd depclean-gradle-plugin
 ./gradlew clean build --warning-mode fail
 ```
+
+The Java 21 job also runs `./gradlew test -PconfigurationCacheTest -PtestJavaVersion=21 --no-build-cache --warning-mode fail`
+from `depclean-gradle-plugin`. This uses a TestKit daemon for configuration-cache tests.
+The regular suite supplies the JaCoCo coverage report.
 
 ## Code style
 
