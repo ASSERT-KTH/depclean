@@ -1,5 +1,7 @@
 package se.kth.depclean
 
+import se.kth.depclean.core.model.Dependency
+import se.kth.depclean.core.analysis.model.DebloatedDependency
 import org.gradle.testfixtures.ProjectBuilder
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
@@ -96,7 +98,9 @@ class DepCleanGradleFT extends Specification {
         assert checkTaskOutcome(buildResult.task(":build").getOutcome())
         assert checkTaskOutcome(debloatResult.task(":debloat").getOutcome())
 
-        assert generatedDebloatedDependenciesDotGradle.exists()
+        assert generatedDebloatedDependenciesDotGradle.text.contains("implementation('com.fasterxml.jackson.core:jackson-core:2.22.4')")
+        assert !generatedDebloatedDependenciesDotGradle.text.contains('jackson-databind')
+        assert !generatedDebloatedDependenciesDotGradle.text.contains('mapstruct')
         FileUtils.forceDelete(new File(projectPath3 + "/build"))
     }
 
@@ -230,6 +234,22 @@ class DepCleanGradleFT extends Specification {
         originalOutputFile7.write(debloatResult.getOutput())
         assert compareOutputs(expectedOutputFile7, originalOutputFile7)
         FileUtils.forceDelete(new File(projectPath7 + "/build"))
+    }
+
+    def "generated Gradle dependencies exclude unused children in stable order"() {
+        given:
+        def root = new Dependency("example", "lib", "1", "testCompile", null)
+        def children = ["z", "a"].collect { new Dependency("example", it, "1", "compile", null) }
+        def used = new DebloatedDependency(root, children as Set)
+
+        expect:
+        GradleDependencyManager.dependenciesBlock([used] as Set) == """dependencies {
+    testImplementation('example:lib:1') {
+        exclude group: 'example', module: 'a'
+        exclude group: 'example', module: 'z'
+    }
+}
+"""
     }
 
     def "Gradle keeps legacy options while supporting separate inherited failure policies"() {
