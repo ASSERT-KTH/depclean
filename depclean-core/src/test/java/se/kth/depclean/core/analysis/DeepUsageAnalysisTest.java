@@ -218,7 +218,7 @@ class DeepUsageAnalysisTest {
   }
 
   @Test
-  void aProviderThatOnlyAModuleInfoDeclaresIsFoundThroughTheService() throws Exception {
+  void allModulesProvidingTheSameServiceAreReachable() throws Exception {
     // a jar that registers api.Codec in its module-info only, not in META-INF/services
     Path modularClasses =
         Bytecode.compile(
@@ -229,15 +229,24 @@ class DeepUsageAnalysisTest {
     writeModuleInfo(modularClasses, "fixture.modular", "api/Codec", "modular/SlowCodec");
     Path modularJar = Bytecode.jar(temp.resolve("modular.jar"), modularClasses);
 
+    Path otherClasses =
+        Bytecode.compile(
+            temp.resolve("other"),
+            Collections.singletonList(apiJar),
+            "package other; public class Codec implements api.Codec {"
+                + "  public String name() { return \"other\"; } }");
+    writeModuleInfo(otherClasses, "fixture.other", "api/Codec", "other/Codec");
+    Path otherJar = Bytecode.jar(temp.resolve("other.jar"), otherClasses);
+
     ClassUsageGraph graph =
         new ClassUsageAnalyzer()
             .analyze(
                 Collections.singletonList(mainClasses),
-                Arrays.asList(apiJar.toFile(), modularJar.toFile()));
+                Arrays.asList(apiJar.toFile(), modularJar.toFile(), otherJar.toFile()));
 
-    assertThat(graph.getReachableClasses()).contains("modular.SlowCodec");
+    assertThat(graph.getReachableClasses()).contains("modular.SlowCodec", "other.Codec");
     assertThat(graph.getServiceProviders())
-        .containsEntry("api.Codec", ImmutableSet.of("modular.SlowCodec"));
+        .containsEntry("api.Codec", ImmutableSet.of("modular.SlowCodec", "other.Codec"));
   }
 
   /** Writes a {@code module-info.class} that provides {@code service} with {@code provider}. */

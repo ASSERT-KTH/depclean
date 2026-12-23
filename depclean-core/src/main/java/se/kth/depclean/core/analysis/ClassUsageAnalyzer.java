@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
@@ -19,7 +18,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.apache.commons.io.IOUtils;
@@ -234,7 +232,7 @@ public final class ClassUsageAnalyzer {
         // The files directly at the root of the entry: a module declares its providers there.
         for (String path : ClassFiles.listResources(entry, "")) {
           if (MODULE_INFO.equals(path)) {
-            moduleProvides.putAll(moduleProvidesOf(new Location(entry, path)));
+            registerModuleProviders(new Location(entry, path));
           }
         }
         // The Spring Boot auto-configurations a jar lists are registered for the machinery that
@@ -264,7 +262,7 @@ public final class ClassUsageAnalyzer {
           try {
             final byte[] content = read(configuration);
             if (content != null) {
-              for (String line : new String(content, StandardCharsets.UTF_8).split("\\R")) {
+              for (String line : new String(content, StandardCharsets.UTF_8).split("\\R", -1)) {
                 final int comment = line.indexOf('#');
                 final String provider = (comment < 0 ? line : line.substring(0, comment)).trim();
                 if (!provider.isEmpty()) {
@@ -285,24 +283,18 @@ public final class ClassUsageAnalyzer {
       return providers;
     }
 
-    /**
-     * The service types that a {@code module-info.class} provides implementations of, mapped to the
-     * implementations it declares for them ({@code provides X with Y}).
-     *
-     * @return empty if the file cannot be read or declares no provider
-     */
-    private Map<String, Set<String>> moduleProvidesOf(Location location) {
+    /** Accumulates providers across modules that implement the same service. */
+    private void registerModuleProviders(Location location) {
       final byte[] content;
       try {
         content = read(location);
       } catch (IOException e) {
         log.warn("Unable to read {} in {}: {}", location.path, location.container, e.getMessage());
-        return Collections.emptyMap();
+        return;
       }
       if (content == null) {
-        return Collections.emptyMap();
+        return;
       }
-      final Map<String, Set<String>> provides = new HashMap<>();
       try {
         new ClassReader(content)
             .accept(
@@ -312,12 +304,12 @@ public final class ClassUsageAnalyzer {
                     return new ModuleVisitor(Opcodes.ASM9) {
                       @Override
                       public void visitProvide(String service, String... implementations) {
-                        provides
-                            .computeIfAbsent(toDottedName(service), k -> new LinkedHashSet<>())
-                            .addAll(
-                                Arrays.stream(implementations)
-                                    .map(Classpath::toDottedName)
-                                    .collect(Collectors.toSet()));
+                        final Set<String> providers =
+                            moduleProvides.computeIfAbsent(
+                                toDottedName(service), k -> new LinkedHashSet<>());
+                        for (String implementation : implementations) {
+                          providers.add(toDottedName(implementation));
+                        }
                       }
                     };
                   }
@@ -327,7 +319,6 @@ public final class ClassUsageAnalyzer {
         log.warn(
             "Unable to analyze {} in {}: {}", location.path, location.container, e.getMessage());
       }
-      return provides;
     }
 
     private static String toDottedName(String internalName) {
@@ -375,7 +366,10 @@ public final class ClassUsageAnalyzer {
         return null;
       }
       try (InputStream in =
-          new BoundedInputStream(jar.getInputStream(entry), MAX_CLASS_FILE_SIZE)) {
+          BoundedInputStream.builder()
+              .setInputStream(jar.getInputStream(entry))
+              .setMaxCount(MAX_CLASS_FILE_SIZE)
+              .get()) {
         return IOUtils.toByteArray(in);
       }
     }
