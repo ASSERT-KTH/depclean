@@ -21,15 +21,13 @@ This is close to what CI runs (`./mvnw clean verify`) and executes unit tests, i
 
 ### Gradle plugin
 
-The Gradle plugin (`depclean-gradle-plugin`) resolves `depclean-core` and its own snapshot from your **local Maven repository**, so build the Maven modules first, then publish and test the plugin:
+Gradle TestKit loads this checkout via `withPluginClasspath()`. Install the matching core first, then build the Gradle plugin. Use `publishToMavenLocal` only to try it in another project.
 
 ```bash
-./mvnw clean install -DskipTests
+./mvnw -pl depclean-core -am clean install -DskipTests
 cd depclean-gradle-plugin
-./gradlew clean publishToMavenLocal build
+./gradlew clean build --warning-mode fail
 ```
-
-> **Note:** running `./gradlew test` without `publishToMavenLocal` tests the *stale* snapshot in `~/.m2`, not your current code. Always use the command above (it is what CI runs).
 
 ## Code style
 
@@ -56,15 +54,13 @@ Please follow the checklist in the [pull request template](.github/PULL_REQUEST_
 
 Releases are published to Maven Central through the [Central Publisher Portal](https://central.sonatype.com) (see the [Sonatype Maven guide](https://central.sonatype.org/publish/publish-portal-maven/)) by the [Deploy workflow](.github/workflows/deploy.yml).
 
-The version is carried not only by the Maven POMs but also by the Gradle plugin and the READMEs. `scripts/set-version.sh <version>` updates all of them at once, and CI fails if any of them drifts from `pom.xml` (`scripts/set-version.sh --check`). Never bump versions by hand. The one exception is the root `README.md`: it documents the plugin as consumed from Maven Central, so it always shows the latest *release* and is not touched by `-SNAPSHOT` bumps (the Gradle plugin README does follow the snapshot, because that plugin is only available from a local build).
+The version is carried not only by the Maven POMs but also by the Gradle plugin and the READMEs. `scripts/set-version.sh <version>` updates all of them at once, and CI fails if any of them drifts from `pom.xml` (`scripts/set-version.sh --check`). Never bump versions by hand. The one exception is the root `README.md`: it documents the plugin as consumed from Maven Central, so it always shows the latest *release* and is not touched by `-SNAPSHOT` bumps (the Gradle plugin README does follow the snapshot, for local installation).
 
-`scripts/release.sh` drives the release from a clean, up-to-date `master` checkout (needs an authenticated `gh`):
+From a clean `master` checkout synced with upstream, run **`scripts/release.sh release X.Y.Z`** with an authenticated GitHub CLI. Leave the command running in a dedicated checkout. Review and merge the release PR, then approve the Deploy jobs in the `release` environment. The script watches the dispatched run, waits for Maven Central, publishes the draft GitHub release and opens the next patch snapshot PR. Review that PR separately.
 
-1. `scripts/release.sh prepare X.Y.Z` — bumps every version reference, runs a sanity build and opens the release PR. Review and merge it.
-2. `scripts/release.sh publish X.Y.Z` — dispatches the **Deploy** workflow on `master` and waits for it. The run pauses until a maintainer approves it in the `release` environment, then it signs the artifacts, publishes them, tags the commit, and opens a draft GitHub release.
-3. `scripts/release.sh finish X.Y.Z` — waits for the artifacts to appear on Maven Central, publishes the draft GitHub release and opens the PR that bumps `master` to the next `-SNAPSHOT`.
+For a preview, append `--dry-run`. Run `scripts/test-release.sh` to exercise the coordinator with simulated Git, GitHub, builds and Central.
 
-Every step checks its preconditions and can be re-run; add `--dry-run` to see what a step would do.
+For manual recovery, inspect Actions and the release tag before resuming. Use `prepare X.Y.Z` to create the version PR, `publish X.Y.Z` after syncing the merged commit to local master, or `finish X.Y.Z` after a successful deployment. If deployment failed after publishing to Central, resolve the remaining steps before finishing. Never redeploy a published version.
 
 The workflow needs these repository secrets:
 
@@ -74,6 +70,7 @@ The workflow needs these repository secrets:
 | `CENTRAL_TOKEN_PASSWORD` | Password part of the Central Portal user token |
 | `GPG_PRIVATE_KEY` | Private key used to sign the artifacts |
 | `GPG_PASSPHRASE` | Passphrase of that key |
+| `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET` | Optional Plugin Portal credentials. Without both, Gradle publication is skipped. |
 
 Central no longer accepts a Sonatype account password for publishing, so the token has to be regenerated from the Portal when it is rotated or revoked.
 
