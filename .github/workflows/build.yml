@@ -45,7 +45,12 @@ jobs:
 
       # The integration tests fork the wrapper's Maven 3.10.x (see it.maven.home in the plugin pom)
       - name: "Build and Verify"
-        run: ./mvnw -ntp clean verify --errors
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            ./mvnw.cmd -ntp clean verify --errors
+          else
+            ./mvnw -ntp clean verify --errors
+          fi
 
         # The following is only executed on Ubuntu on Java 25
       - name: "Codecov (unit tests)"
