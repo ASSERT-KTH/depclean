@@ -52,6 +52,7 @@ dependencies {{
 {chr(10).join(dependencies)}
 }}
 depclean {{
+    createBuildDebloated = true
     createResultJson = true
     includeTypeLists = true
     createCallGraphCsv = true
@@ -59,7 +60,7 @@ depclean {{
 """)
             subprocess.run([ROOT / "mvnw", "-ntp", "test-compile",
                             f"se.kth.castor:depclean-maven-plugin:{version}:depclean",
-                            "-DcreateResultJson=true", "-DincludeTypeLists=true",
+                            "-DcreatePomDebloated=true", "-DcreateResultJson=true", "-DincludeTypeLists=true",
                             "-DcreateCallGraphCsv=true"], cwd=project, check=True)
             subprocess.run([ROOT / "depclean-gradle-plugin/gradlew", "testClasses", "debloat",
                             "--warning-mode", "fail"], cwd=project, check=True)
@@ -68,6 +69,22 @@ depclean {{
             self.assertEqual([], nodes["commons-lang3"]["usedTypes"])
             self.assertTrue(edges)
             self.assertEqual((nodes, edges), reports(project / "build"))
+
+            # Force compilation with only the proposed declarations. Neither build may
+            # reuse the classes produced by the original configuration.
+            pom = project / "pom-debloated.xml"
+            artifacts = [dep.findtext("{*}artifactId") for dep in
+                         ET.parse(pom).findall("{*}dependencies/{*}dependency")]
+            self.assertEqual(["commons-io"], artifacts)
+            subprocess.run([ROOT / "mvnw", "-ntp", "-f", pom, "clean", "test-compile"],
+                           cwd=project, check=True)
+            block = (project / "debloated-dependencies.gradle").read_text()
+            self.assertIn("commons-io:commons-io:", block)
+            self.assertNotIn("commons-lang3", block)
+            (project / "build.gradle").write_text(
+                "plugins { id 'java' }\nrepositories { mavenCentral() }\n" + block)
+            subprocess.run([ROOT / "depclean-gradle-plugin/gradlew", "clean", "testClasses",
+                            "--no-build-cache", "--warning-mode", "fail"], cwd=project, check=True)
 
 
 if __name__ == "__main__":
