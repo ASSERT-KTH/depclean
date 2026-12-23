@@ -204,6 +204,9 @@ jobs:
           distribution: "temurin"
           cache: "maven"
 
+      - name: Check GitHub Actions commit pins
+        run: scripts/check-action-pins.sh
+
       - name: Test release coordination
         run: scripts/test-release.sh
 
