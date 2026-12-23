@@ -1,5 +1,4 @@
 # Jekyll configuration for the GitHub Pages site (https://assert-kth.github.io/depclean/).
-# The root and Gradle READMEs are staged as index.md and gradle.md by .github/workflows/pages.yml.
 title: DepClean
 description: Find potentially unused Java dependencies in Maven and Gradle projects
 theme: jekyll-theme-cayman
