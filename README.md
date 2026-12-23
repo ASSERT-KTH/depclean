@@ -2,24 +2,17 @@
 
 [![build](https://github.com/ASSERT-KTH/depclean/actions/workflows/build.yml/badge.svg?branch=master&event=push)](https://github.com/ASSERT-KTH/depclean/actions/workflows/build.yml?query=branch%3Amaster+event%3Apush)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
 [![Maven Central](https://img.shields.io/maven-central/v/se.kth.castor/depclean-core.svg)](https://search.maven.org/search?q=g:se.kth.castor%20AND%20a:depclean*)
 [![Licence](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
-[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=bugs)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Code Smells](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=code_smells)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Duplicated Lines (%)](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=duplicated_lines_density)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
-[![Technical Debt](https://sonarcloud.io/api/project_badges/measure?project=ASSERT-KTH_depclean&metric=sqale_index)](https://sonarcloud.io/summary/new_code?id=ASSERT-KTH_depclean)
 [![codecov](https://codecov.io/gh/ASSERT-KTH/depclean/graph/badge.svg?token=X0XE6R72OD)](https://codecov.io/gh/ASSERT-KTH/depclean)
 
 ## Table of Contents
 
 - [What is DepClean?](#what-is-depclean)
-- [Usage](#usage)
+- [Choosing a plugin](#choosing-a-plugin)
+- [Maven usage](#usage)
 - [Optional Parameters](#optional-parameters)
+- [JSON output](#the-json-result)
 - [Maven Site report](#maven-site-report)
 - [How does DepClean work?](#how-does-depclean-work)
 - [Gradle Plugin](#gradle-plugin)
@@ -49,9 +42,22 @@ For a visual overview of how DepClean works and what it can do for your project,
 ✨ **DepClean is the result of academic research** conducted at [KTH Royal Institute of Technology](https://www.kth.se/en) in Sweden. It was introduced in the paper:
 ["A Comprehensive Study of Bloated Dependencies in the Maven Ecosystem"](http://arxiv.org/pdf/2001.07808) ([DOI: 10.1007/s10664-020-09914-8](https://doi.org/10.1007/s10664-020-09914-8))
 
-## Usage
+## Choosing a plugin
 
-DepClean requires Maven 3.9 or newer — including Maven 4, against which it is tested in CI (currently 4.0.0-rc-7) — and runs on any JVM from Java 8 upwards, regardless of the Java version your project targets. Note that Maven 4 itself needs Java 17 or newer.
+| | Maven | Gradle |
+| --- | --- | --- |
+| Runtime | Maven 3.9 on Java 8+, or Maven 4 on Java 17+ | Java 17+ |
+| Setup | [Maven configuration](#usage) | [Gradle setup](#gradle-plugin) |
+| Analyze after compilation | `mvn test-compile depclean:depclean` | `./gradlew testClasses debloat` |
+| HTML report | [Maven Site](#maven-site-report) | `./gradlew depcleanReport` |
+| JSON and CSV directory | `target/` | `build/` |
+
+Start with a report. Check libraries loaded by reflection, generated names or external
+configuration before removing a dependency. Exercise those paths with integration tests.
+Use [the filters](#optional-parameters) to keep dependencies that static analysis cannot see.
+For contributor JDK requirements, see [building from source](#installing-and-building-from-source).
+
+## Usage
 
 Configure the `pom.xml` file of your Maven project to use DepClean as part of the build:
 
@@ -85,9 +91,9 @@ The demo below adds the plugin to the build of a [small app](.github/demo) that 
 
 ## Optional Parameters
 
-The Maven plugin can be configured with the following additional parameters. `ignoreDependencies`, `ignoreScopes`, `ignoreTests`, `skipDepClean` and `forkJvm` also apply to the [`report` goal](#maven-site-report).
+The table covers both plugins. `ignoreDependencies`, `ignoreScopes`, `ignoreTests`, `skipDepClean` and `forkJvm` also apply to the [`report` goal](#maven-site-report).
 
-Both plugins default to `false` for switches and empty sets for filters. Use these names as Maven configuration elements, Maven `-D` properties or Gradle `depclean` extension properties.
+Both plugins default to `false` for switches and empty sets for filters. Configure the Maven goal in its `<configuration>` block or with `-D` properties. For Gradle use the [`depclean` extension](depclean-gradle-plugin/README.md).
 
 | Option | Effect |
 | --- | --- |
